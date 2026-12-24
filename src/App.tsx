@@ -479,6 +479,8 @@ export function App() {
         <MehrfachAuswahl
           steuerung={steuerung.current}
           auswahl={mehrfachBaeume}
+          baeume={baeume}
+          beiHinzufuegen={(ids) => setMehrfach((alt) => new Set([...(alt ?? []), ...ids]))}
           sorten={sorten}
           saison={gezeigteSaison}
           beiSorteGesetzt={neuLaden}

@@ -6,6 +6,7 @@ import type { Bereich } from '../logic/bereich';
 import type { BaumPunkte } from '../logic/farben';
 import type { GeoJsonPolygon, Position } from '../model/typen';
 import { baumAnPunkt, legeBaumEbeneAn, markiereBaumAuswahl, setzeBaumDaten, versteckeBaum } from './baumEbene';
+import { starteBereichZeichnen } from './bereichZeichnen';
 import { legeGrundstueckEbeneAn, setzeGrundstueckDaten, zeigeGrundstueckEbene } from './grundstueckEbene';
 import { AKTIVE_BESCHRIFTUNG, AKTIVE_KARTENQUELLE, type Kartenquelle } from './quelle';
 
@@ -28,6 +29,8 @@ const RAND_PX = 40;
 const BAUM_ZOOM = 17.5;
 /** Anteil der Kartenhöhe, den das Baum-Panel höchstens verdeckt (siehe .panel max-height) */
 const PANEL_ANTEIL = 0.62;
+/** Klick direkt nach einer gezeichneten Linie (Ende nahe am Anfang) nicht als Tipp werten */
+const TIPP_SPERRE_MS = 300;
 
 export interface KartenSteuerung {
   karte: MapLibreMap;
@@ -43,6 +46,8 @@ export interface KartenSteuerung {
   setzeBaeume(punkte: BaumPunkte): void;
   /** Meldet jeden Tipp auf die Karte; Doppeltipp-Zoom ist solange aus. Rückgabe beendet den Modus. */
   starteTippModus(beiTipp: (punkt: Position) => void): () => void;
+  /** Freihändig Bereiche zeichnen; meldet jede fertige Linie. Rückgabe beendet den Modus. */
+  starteBereichModus(beiBereich: (linie: Position[]) => void): () => void;
   /** Meldet jeden Tipp auf die Karte mit dem getroffenen Baum (oder null). */
   beiBaumTipp(fn: (baumId: string | null) => void): void;
   /** Hebt die ausgewählten Bäume hervor (leer = keine). */
@@ -160,7 +165,11 @@ export function erstelleKarte(
   let messpunkt: Marker | null = null;
 
   let baumTipp: ((baumId: string | null) => void) | null = null;
-  karte.on('click', (e) => baumTipp?.(geladen ? baumAnPunkt(karte, e.point.x, e.point.y) : null));
+  let bereichFertigUm = -Infinity;
+  karte.on('click', (e) => {
+    if (performance.now() - bereichFertigUm < TIPP_SPERRE_MS) return;
+    baumTipp?.(geladen ? baumAnPunkt(karte, e.point.x, e.point.y) : null);
+  });
 
   return {
     karte,
@@ -187,6 +196,11 @@ export function erstelleKarte(
         karte.doubleClickZoom.enable();
       };
     },
+    starteBereichModus: (beiBereich) =>
+      starteBereichZeichnen(karte, (linie) => {
+        bereichFertigUm = performance.now();
+        beiBereich(linie);
+      }),
     beiBaumTipp: (fn) => (baumTipp = fn),
     markiereBaeume: (ids) => beiGeladen(() => markiereBaumAuswahl(karte, ids)),
     haltePunktSichtbar: (punkt, verdecktUntenPx) => {

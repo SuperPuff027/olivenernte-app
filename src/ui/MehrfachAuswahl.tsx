@@ -1,16 +1,21 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { setzeStatusFuerBaeume } from '../db/repo';
 import { useSprache } from '../i18n/kontext';
 import type { KartenSteuerung } from '../karte/kartenSteuerung';
+import { baeumeImBereich } from '../logic/bereichAuswahl';
 import { formatiereZahl } from '../logic/format';
-import { ERNTE_STATUS, type Baum, type ErnteStatus, type Sorte } from '../model/typen';
+import { ERNTE_STATUS, type Baum, type ErnteStatus, type Position, type Sorte } from '../model/typen';
 import { SorteFuerMehrere } from './SorteFuerMehrere';
 
 interface Props {
   steuerung: KartenSteuerung;
   auswahl: readonly Baum[];
+  /** Alle Bäume (für die Auswahl per Bereich) */
+  baeume: readonly Baum[];
   sorten: readonly Sorte[];
   saison: number;
+  /** Bäume zur Auswahl hinzufügen */
+  beiHinzufuegen: (ids: string[]) => void;
   /** Status gespeichert: Karte neu zeichnen und Auswahl leeren. */
   beiStatusGesetzt: () => void;
   /** Sorte gespeichert: Karte neu zeichnen; die Auswahl bleibt, um z. B. noch den Status zu setzen. */
@@ -24,8 +29,10 @@ interface Props {
 export function MehrfachAuswahl({
   steuerung,
   auswahl,
+  baeume,
   sorten,
   saison,
+  beiHinzufuegen,
   beiStatusGesetzt,
   beiSorteGesetzt,
   beiLoeschen,
@@ -36,6 +43,7 @@ export function MehrfachAuswahl({
   const [meldung, setMeldung] = useState<string | null>(null);
   const [laeuft, setLaeuft] = useState(false);
   const [sorteOffen, setSorteOffen] = useState(false);
+  const [zeichnen, setZeichnen] = useState(false);
   const leer = auswahl.length === 0;
 
   // Zwei Bäume schnell nacheinander antippen soll nicht zoomen.
@@ -48,6 +56,21 @@ export function MehrfachAuswahl({
   useEffect(() => {
     if (!leer) setMeldung(null);
   }, [auswahl.length]);
+
+  // Rückruf über Ref, weil der Zeichenmodus ihn nur einmal bekommt.
+  const beiBereich = useRef<(linie: Position[]) => void>(() => undefined);
+  beiBereich.current = (linie) => {
+    const ids = baeumeImBereich(baeume, linie);
+    // Ohne Treffer im Zeichenmodus bleiben, damit man es gleich noch einmal versuchen kann.
+    if (ids.length === 0) return setMeldung(t('mehrfach.bereich_leer'));
+    setMeldung(null);
+    setZeichnen(false);
+    beiHinzufuegen(ids);
+  };
+  useEffect(() => {
+    if (zeichnen) return steuerung.starteBereichModus((linie) => beiBereich.current(linie));
+    return undefined;
+  }, [steuerung, zeichnen]);
 
   async function setzeStatus(status: ErnteStatus) {
     setLaeuft(true);
@@ -65,9 +88,29 @@ export function MehrfachAuswahl({
 
   return (
     <>
-      <div class="bearbeitung-kopf">
-        <strong>{t('mehrfach.anzahl', { n: formatiereZahl(auswahl.length, sprache) })}</strong>
-        <span role="status">{meldung ?? t('mehrfach.anleitung', { jahr: saison })}</span>
+      <div class="bearbeitung-kopf mehrfach-kopf">
+        <div class="mehrfach-text">
+          <strong>{t('mehrfach.anzahl', { n: formatiereZahl(auswahl.length, sprache) })}</strong>
+          <span role="status">
+            {meldung ?? (zeichnen ? t('mehrfach.bereich_anleitung') : t('mehrfach.anleitung', { jahr: saison }))}
+          </span>
+        </div>
+        <button
+          type="button"
+          class="knopf wahl-knopf bereich-knopf"
+          aria-pressed={zeichnen}
+          aria-label={t('mehrfach.bereich_einzeichnen')}
+          onClick={() => {
+            setMeldung(null);
+            setZeichnen(!zeichnen);
+          }}
+        >
+          {/* Gestrichelte, freihändig umfahrene Fläche */}
+          <svg viewBox="0 0 24 24" aria-hidden="true" class="knopf-symbol" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="3.2 3.4">
+            <path d="M12 3.5c5-.5 9 2 9 6.5s-2 5-3 8-5 3.5-8 2-7-3-7-9 4-7 9-7.5z" />
+          </svg>
+          <span>{t('mehrfach.bereich')}</span>
+        </button>
       </div>
       <div class="bearbeitung-leiste">
         <div class="bearbeitung-zeile auswahl-reihe" role="group" aria-label={t('baum.status_saison', { jahr: saison })}>
