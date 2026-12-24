@@ -1,6 +1,7 @@
 import { render } from 'preact';
 import { App } from './App';
 import { ladeEinstellungen } from './db/repo';
+import { starteSicherung } from './db/sicherung';
 import { fordereDauerhaftenSpeicher } from './db/speicher';
 import { SprachAnbieter } from './i18n/kontext';
 import { ermittleSprache } from './logic/sprache';
@@ -26,6 +27,8 @@ async function ladeGespeicherteSprache(): Promise<string | null> {
 async function start() {
   starteThema();
   void fordereDauerhaftenSpeicher(navigator.storage);
+
+  void starteSicherung();
 
   const gespeicherteSprache = await ladeGespeicherteSprache();
   const sprache = ermittleSprache(gespeicherteSprache, navigator.languages);

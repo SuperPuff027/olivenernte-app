@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { ladeExportDaten } from '../db/export';
+import { merkeErledigt } from '../db/sicherung';
 import { useSprache } from '../i18n/kontext';
 import { BAUM_SPALTEN, baumZeilen, csvDateiname, csvText, ERNTE_SPALTEN, ernteZeilen } from '../logic/csv';
 import { erstelleExport, exportDateiname } from '../logic/exportGeojson';
@@ -31,6 +32,7 @@ function kannTeilen(dateien: File[]): boolean {
 }
 
 function herunterladen(datei: File) {
+  if (datei.type === GEOJSON_TYP) merkeErledigt();
   const url = URL.createObjectURL(datei);
   const link = document.createElement('a');
   link.href = url;
@@ -86,6 +88,7 @@ export function ExportBlatt({ saison, beiSchliessen, beiFehler }: Props) {
   async function teilen(dateien: File[]) {
     try {
       await navigator.share({ files: dateien, title: dateien.map((d) => d.name).join(', ') });
+      if (dateien.some((d) => d.type === GEOJSON_TYP)) merkeErledigt();
     } catch (e) {
       // Abbrechen im Teilen-Menü ist kein Fehler.
       if (e instanceof DOMException && e.name === 'AbortError') return;

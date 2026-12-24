@@ -12,6 +12,7 @@ interface Props {
   beiImportDatei: (datei: File) => void;
   beiEinstellungen: () => void;
   beiExport: () => void;
+  beiSicherung: () => void;
   beiAuswertung: () => void;
 }
 
@@ -34,6 +35,7 @@ export function Menue(props: Props) {
     beiImportDatei,
     beiEinstellungen,
     beiExport,
+    beiSicherung,
     beiAuswertung,
   } = props;
   const { t } = useSprache();
@@ -79,6 +81,10 @@ export function Menue(props: Props) {
         <button type="button" class="knopf knopf-breit" onClick={beiExport}>
           <Symbol><path d="M12 15V4M8 8l4-4 4 4M5 14v6h14v-6" /></Symbol>
           {t('export.knopf')}
+        </button>
+        <button type="button" class="knopf knopf-breit" onClick={beiSicherung}>
+          <Symbol><path d="M3 6h6l2 2h10v11H3zM9 13.5l2.2 2.2 4-4.4" /></Symbol>
+          {t('sicherung.titel')}
         </button>
         <button type="button" class="knopf knopf-breit" onClick={beiEinstellungen}>
           <Symbol><path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="3" /><circle cx="8" cy="17" r="3" /></Symbol>

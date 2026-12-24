@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { legeBaumAn } from './db/baeume';
+import { db } from './db/datenbank';
 import { fuehreImportAus, ladeBestand } from './db/import';
+import { heuteErledigt, merkeErledigt } from './db/sicherung';
 import { ladeSaisonStatusJahr } from './db/repo';
 import type { Platzhalter, Schluessel } from './i18n';
 import { useSprache } from './i18n/kontext';
@@ -44,11 +46,14 @@ import { OfflineKarte } from './ui/OfflineKarte';
 import { SektorenListe } from './ui/SektorenListe';
 import { SektorName } from './ui/SektorName';
 import { SektorPanel } from './ui/SektorPanel';
+import { Sicherung, useSicherung } from './ui/Sicherung';
 import { SortenVerwaltung } from './ui/SortenVerwaltung';
 import { filterBeschreibung, standortFehlerText } from './ui/texte';
 import { Uebersicht } from './ui/Uebersicht';
 
 const HINWEIS_DAUER_MS = 6000;
+/** Danach gilt eine noch nicht geöffnete Datenbank als blockiert */
+const DATEN_ZEITLIMIT_MS = 4000;
 /** Länge der Liste „Nächste passende Bäume“ */
 const ANZAHL_NAECHSTE = 5;
 
@@ -129,6 +134,11 @@ export function App() {
   const gezeigteSaison = ansichtSaison ?? saison;
   const [filter, setFilter] = useState<BaumFilter>(ladeFilter);
   const [datenGeladen, setDatenGeladen] = useState(false);
+  /** Daten (noch) nicht lesbar: blockiert = ein anderes Fenster hält die alte Datenbank-Version offen */
+  const [datenProblem, setDatenProblem] = useState<'blockiert' | 'fehler' | null>(null);
+  const [sicherungOffen, setSicherungOffen] = useState(false);
+  const [erinnerungErledigt, setErinnerungErledigt] = useState(heuteErledigt);
+  const sicherung = useSicherung();
   const [uebersichtOffen, setUebersichtOffen] = useState(false);
   const [naechsteOffen, setNaechsteOffen] = useState(false);
   const sektoren = useMemo(() => sortiereSektoren(alleSektoren, sprache), [alleSektoren, sprache]);
@@ -179,6 +189,7 @@ export function App() {
     setSorten(bestand.sorten);
     setSaisonStatus(status);
     setDatenGeladen(true);
+    setDatenProblem(null);
     steuerung.current?.setzeGrundstueck(g?.polygon ?? null);
   }, []);
 
@@ -233,8 +244,37 @@ export function App() {
     if (!s.hatteGespeicherteAnsicht) void zeigeAlles(s, false).catch(console.error);
   }, []);
   useEffect(() => {
-    if (karteBereit) void ladeDaten().catch(console.error);
+    if (!karteBereit) return;
+    ladeDaten().catch((e: unknown) => {
+      console.error(e);
+      setDatenProblem('fehler');
+    });
   }, [karteBereit, ladeDaten]);
+  // Das Öffnen läuft von selbst weiter, sobald das andere Fenster zu ist; ladeDaten wartet so lange.
+  useEffect(() => {
+    const beiBlockiert = () => setDatenProblem('blockiert');
+    db.on('blocked', beiBlockiert);
+    // Kam die Meldung schon vor dem ersten Zeichnen, hilft nur die Zeit: Daten laden sonst sofort.
+    const zeitgeber = setTimeout(() => {
+      if (!db.isOpen()) setDatenProblem((alt) => alt ?? 'blockiert');
+    }, DATEN_ZEITLIMIT_MS);
+    return () => {
+      db.on('blocked').unsubscribe(beiBlockiert);
+      clearTimeout(zeitgeber);
+    };
+  }, []);
+
+  // Hinweis zur Sicherung; Probleme immer, Erinnerungen höchstens einmal am Tag.
+  const erinnern = !erinnerungErledigt && baeume.length > 0;
+  const sicherungsLeiste: Schluessel | null = !datenGeladen
+    ? null
+    : sicherung?.zustand === 'erlaubnis' || sicherung?.zustand === 'weniger' || sicherung?.zustand === 'fehler'
+      ? `sicherung.leiste_${sicherung.zustand}`
+      : erinnern && sicherung?.zustand === 'aus'
+        ? 'sicherung.leiste_aus'
+        : erinnern && sicherung?.zustand === 'nicht_unterstuetzt'
+          ? 'sicherung.leiste_von_hand'
+          : null;
 
   // Tipp auf einen Baum öffnet das Panel, Tipp daneben schließt es; nicht in Bearbeitungsmodi.
   const modusAktiv = useRef(false);
@@ -427,6 +467,12 @@ export function App() {
     <main class={modus}>
       <Karte beiBereit={beiBereit} beiStandortFehler={beiStandortFehler} />
 
+      {datenProblem && !datenGeladen && (
+        <div class="hinweis hinweis-fehler" role="alert">
+          {t(`daten.${datenProblem}`)}
+        </div>
+      )}
+
       {hinweis && (
         <div
           class={`hinweis hinweis-${hinweis.art}`}
@@ -453,7 +499,7 @@ export function App() {
             onClick={() => setUebersichtOffen(true)}
             aria-label={t('statistik.oeffnen', { n: statistik.gesamt })}
           >
-            {t('statistik.knopf', { n: formatiereZahl(statistik.gesamt, sprache) })}
+            {t('statistik.knopf', { n: datenGeladen ? formatiereZahl(statistik.gesamt, sprache) : '…' })}
           </button>
           <button type="button" class="knopf" onClick={() => setNaechsteOffen(true)}>
             <svg viewBox="0 0 24 24" aria-hidden="true" class="knopf-symbol">
@@ -532,6 +578,32 @@ export function App() {
                   <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
                 </svg>
               </button>
+            </span>
+          )}
+          {sicherungsLeiste && (
+            <span class="filter-anzeige sicherungs-leiste">
+              <button
+                type="button"
+                class="filter-oeffnen"
+                onClick={() => (sicherungsLeiste === 'sicherung.leiste_von_hand' ? setExportOffen(true) : setSicherungOffen(true))}
+              >
+                <span class="filter-name">{t(sicherungsLeiste)}</span>
+              </button>
+              {(sicherungsLeiste === 'sicherung.leiste_aus' || sicherungsLeiste === 'sicherung.leiste_von_hand') && (
+                <button
+                  type="button"
+                  class="knopf knopf-schliessen"
+                  onClick={() => {
+                    merkeErledigt();
+                    setErinnerungErledigt(true);
+                  }}
+                  aria-label={t('sicherung.spaeter')}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true" class="knopf-symbol">
+                    <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
+                  </svg>
+                </button>
+              )}
             </span>
           )}
         </div>
@@ -794,6 +866,10 @@ export function App() {
             setMenueOffen(false);
             setExportOffen(true);
           }}
+          beiSicherung={() => {
+            setMenueOffen(false);
+            setSicherungOffen(true);
+          }}
           beiAuswertung={() => {
             setMenueOffen(false);
             setAuswertungOffen(true);
@@ -863,7 +939,20 @@ export function App() {
       )}
 
       {exportOffen && (
-        <ExportBlatt saison={saison} beiSchliessen={() => setExportOffen(false)} beiFehler={() => fehler('export.fehler')} />
+        <ExportBlatt saison={saison} beiSchliessen={() => {
+            setExportOffen(false);
+            setErinnerungErledigt(heuteErledigt());
+          }} beiFehler={() => fehler('export.fehler')} />
+      )}
+
+      {sicherungOffen && (
+        <Sicherung
+          beiExport={() => {
+            setSicherungOffen(false);
+            setExportOffen(true);
+          }}
+          beiSchliessen={() => setSicherungOffen(false)}
+        />
       )}
 
       {einstellungenOffen && (
