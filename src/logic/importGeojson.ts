@@ -6,6 +6,7 @@ import {
   type Grundstueck,
   type Position,
   type SaisonStatus,
+  type Sektor,
   type Sorte,
 } from '../model/typen';
 import { istHexFarbe, naechsteRingfarbe } from './sorten';
@@ -27,6 +28,8 @@ export interface ImportGrundstueck {
   polygon: GeoJsonPolygon;
   aktualisiert_am: string | null;
 }
+
+export type ImportSektor = ImportGrundstueck & { nr: number };
 
 export interface ImportSaison {
   jahr: number;
@@ -63,7 +66,9 @@ export type UebersprungGrund =
   | 'ohne_nummer'
   | 'nummer_doppelt'
   | 'nummer_vorhanden'
-  | 'weiteres_grundstueck';
+  | 'weiteres_grundstueck'
+  | 'sektor_ohne_name'
+  | 'sektor_vorhanden';
 
 export interface Uebersprungen {
   /** Position des Features in der Datei (ab 1). */
@@ -74,6 +79,7 @@ export interface Uebersprungen {
 
 export interface GelesenerImport {
   grundstueck: ImportGrundstueck | null;
+  sektoren: ImportSektor[];
   baeume: (ImportBaum & { nr: number })[];
   /** Sortenliste aus dem eigenen Export (Farben, auch Sorten ohne Bäume) */
   sorten: ImportSorte[];
@@ -201,7 +207,7 @@ export function leseGeojson(json: unknown): LeseErgebnis {
   const features = featureListe(json);
   if (!features || !istObjekt(json)) return { ok: false, fehler: 'kein_geojson' };
 
-  const daten: GelesenerImport = { grundstueck: null, baeume: [], sorten: alsSortenListe(json), uebersprungen: [] };
+  const daten: GelesenerImport = { grundstueck: null, sektoren: [], baeume: [], sorten: alsSortenListe(json), uebersprungen: [] };
   const gesehen = new Set<string>();
 
   features.forEach((feature, index) => {
@@ -224,6 +230,23 @@ export function leseGeojson(json: unknown): LeseErgebnis {
           polygon,
           aktualisiert_am: alsZeitpunkt(eigenschaften.aktualisiert_am),
         };
+      }
+      return;
+    }
+
+    if (typ === 'sektor') {
+      const polygon = geometrie?.type === 'Polygon' ? alsPolygon(geometrie) : null;
+      const name = alsText(eigenschaften.name);
+      if (!polygon) daten.uebersprungen.push({ nr, nummer: name, grund: 'ungueltige_geometrie' });
+      else if (!name) daten.uebersprungen.push({ nr, nummer: null, grund: 'sektor_ohne_name' });
+      else {
+        daten.sektoren.push({
+          nr,
+          id: alsId(eigenschaften.id),
+          name,
+          polygon,
+          aktualisiert_am: alsZeitpunkt(eigenschaften.aktualisiert_am),
+        });
       }
       return;
     }
@@ -264,18 +287,20 @@ export function leseGeojson(json: unknown): LeseErgebnis {
     });
   });
 
-  if (!daten.grundstueck && daten.baeume.length === 0) return { ok: false, fehler: 'leer' };
+  if (!daten.grundstueck && daten.sektoren.length === 0 && daten.baeume.length === 0) return { ok: false, fehler: 'leer' };
   return { ok: true, daten };
 }
 
 export interface Bestand {
   grundstuecke: readonly Grundstueck[];
+  sektoren: readonly Sektor[];
   baeume: readonly Baum[];
   sorten: readonly Sorte[];
 }
 
 export interface ImportPlan {
   grundstueck: { datensatz: Grundstueck; ersetzt: boolean } | null;
+  sektoren: Sektor[];
   baeume: Baum[];
   neueSorten: Sorte[];
   saisonStatus: SaisonStatus[];
@@ -285,6 +310,7 @@ export interface ImportPlan {
 /**
  * Gleicht das Gelesene mit dem Bestand (nur aktive Datensätze) ab.
  * - Grundstück: ersetzt die Grenze des vorhandenen Grundstücks (gleiche ID), sonst neu.
+ * - Sektoren: solche, deren ID oder Name es schon gibt, werden übersprungen.
  * - Bäume: Nummern, die es schon gibt, werden übersprungen (samt ihrem Saisonstatus).
  * - Sorten: Zuordnung über den Namen (ohne Groß-/Kleinschreibung); fehlende werden angelegt,
  *   mit der Farbe aus der Datei oder der nächsten freien Vorschlagsfarbe.
@@ -299,7 +325,7 @@ export function planeImport(
 ): ImportPlan {
   const zeit = jetzt.toISOString();
   const vorhandenesGrundstueck = bestand.grundstuecke[0] ?? null;
-  const vergebeneIds = new Set([...bestand.grundstuecke, ...bestand.baeume, ...bestand.sorten].map((d) => d.id));
+  const vergebeneIds = new Set([...bestand.grundstuecke, ...bestand.sektoren, ...bestand.baeume, ...bestand.sorten].map((d) => d.id));
   const idFuer = (ausDatei: string | null) => {
     const id = ausDatei !== null && !vergebeneIds.has(ausDatei) ? ausDatei : neueId();
     vergebeneIds.add(id);
@@ -321,6 +347,25 @@ export function planeImport(
   }
   const grundstueckId = grundstueck?.datensatz.id ?? vorhandenesGrundstueck?.id ?? null;
 
+  const uebersprungen = [...gelesen.uebersprungen];
+  const sektoren: Sektor[] = [];
+  for (const s of gelesen.sektoren) {
+    const vorhanden = [...bestand.sektoren, ...sektoren].some(
+      (v) => v.id === s.id || vergleiche(v.name, s.name, sprache) === 0,
+    );
+    if (vorhanden) {
+      uebersprungen.push({ nr: s.nr, nummer: s.name, grund: 'sektor_vorhanden' });
+      continue;
+    }
+    sektoren.push({
+      id: idFuer(s.id),
+      name: s.name,
+      polygon: s.polygon,
+      aktualisiert_am: s.aktualisiert_am ?? zeit,
+      geloescht: false,
+    });
+  }
+
   const sorten = [...bestand.sorten];
   const neueSorten: Sorte[] = [];
   const sorteFuer = (name: string): string => {
@@ -340,7 +385,6 @@ export function planeImport(
   };
 
   const vorhandeneNummern = new Set(bestand.baeume.map((b) => b.nummer));
-  const uebersprungen = [...gelesen.uebersprungen];
   const baeume: Baum[] = [];
   const saisonStatus: SaisonStatus[] = [];
   for (const b of gelesen.baeume) {
@@ -379,5 +423,5 @@ export function planeImport(
   for (const s of gelesen.sorten) sorteFuer(s.name);
   uebersprungen.sort((a, b) => a.nr - b.nr);
 
-  return { grundstueck, baeume, neueSorten, saisonStatus, uebersprungen };
+  return { grundstueck, sektoren, baeume, neueSorten, saisonStatus, uebersprungen };
 }

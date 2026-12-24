@@ -168,5 +168,5 @@ export function leseCsvBaeume(text: string): CsvLeseErgebnis {
   });
 
   if (baeume.length === 0 && uebersprungen.length === 0) return { ok: false, fehler: 'leer' };
-  return { ok: true, daten: { grundstueck: null, baeume, sorten: [], uebersprungen } };
+  return { ok: true, daten: { grundstueck: null, sektoren: [], baeume, sorten: [], uebersprungen } };
 }

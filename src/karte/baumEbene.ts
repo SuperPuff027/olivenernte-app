@@ -111,6 +111,13 @@ export function setzeBaumDaten(karte: MapLibreMap, punkte: BaumPunkte) {
   karte.getSource<GeoJSONSource>(QUELLE)?.setData(punkte);
 }
 
+/** Blendet alle Bäume samt Auswahlmarkierung aus oder ein (z. B. beim Einzeichnen eines Sektors). */
+export function zeigeBaumEbenen(karte: MapLibreMap, sichtbar: boolean) {
+  for (const ebene of ['baeume-schatten', BAUM_EBENE, ...AUSWAHL_EBENEN]) {
+    karte.setLayoutProperty(ebene, 'visibility', sichtbar ? 'visible' : 'none');
+  }
+}
+
 /** Blendet einen Baum aus (z. B. während er als ziehbarer Marker verschoben wird); null zeigt alle. */
 export function versteckeBaum(karte: MapLibreMap, id: string | null) {
   for (const ebene of ['baeume-schatten', BAUM_EBENE]) karte.setFilter(ebene, id ? ['!=', ['get', 'id'], id] : null);

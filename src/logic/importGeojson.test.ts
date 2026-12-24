@@ -120,7 +120,7 @@ describe('leseGeojson', () => {
 
 describe('planeImport', () => {
   const JETZT = new Date('2026-10-05T10:00:00Z');
-  const leer: Bestand = { grundstuecke: [], baeume: [], sorten: [] };
+  const leer: Bestand = { grundstuecke: [], sektoren: [], baeume: [], sorten: [] };
 
   function ids() {
     let n = 0;

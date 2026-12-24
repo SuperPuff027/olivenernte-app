@@ -115,7 +115,7 @@ describe('leseCsvBaeume', () => {
     for (const sprache of ['de', 'en', 'tr'] as const satisfies readonly Sprache[]) {
       it(sprache, () => {
         const kopf = BAUM_SPALTEN.map((s) => texte[sprache][`csv.baum.${s}`].replace('{saison}', '2026'));
-        const zeilen = baumZeilen({ grundstuecke: [], baeume, sorten, saisonStatus: [] }, 2026, (s) => s);
+        const zeilen = baumZeilen({ grundstuecke: [], sektoren: [], baeume, sorten, saisonStatus: [] }, 2026, (s) => s);
         const gelesen = lies(csvText(kopf, zeilen, sprache));
         expect(gelesen.uebersprungen).toEqual([]);
         expect(gelesen.baeume).toMatchObject([

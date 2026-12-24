@@ -8,6 +8,7 @@ interface Props {
   beiGrenzeBearbeiten: () => void;
   beiOfflineKarte: () => void;
   beiSorten: () => void;
+  beiSektoren: () => void;
   beiImportDatei: (datei: File) => void;
   beiEinstellungen: () => void;
   beiExport: () => void;
@@ -29,6 +30,7 @@ export function Menue(props: Props) {
     beiGrenzeBearbeiten,
     beiOfflineKarte,
     beiSorten,
+    beiSektoren,
     beiImportDatei,
     beiEinstellungen,
     beiExport,
@@ -41,6 +43,10 @@ export function Menue(props: Props) {
         <button type="button" class="knopf knopf-breit" onClick={beiSorten}>
           <Symbol><circle cx="8" cy="9" r="5" /><circle cx="16" cy="15" r="5" /></Symbol>
           {t('sorten.titel')}
+        </button>
+        <button type="button" class="knopf knopf-breit" onClick={beiSektoren}>
+          <Symbol><path d="M4 5h16v14H4zM11 5v14M11 11h9" /></Symbol>
+          {t('sektoren.titel')}
         </button>
         <button type="button" class="knopf knopf-breit" onClick={beiGrenzeBearbeiten}>
           <Symbol><path d="M5 6l13-2 2 13-12 3z" /></Symbol>

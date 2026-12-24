@@ -73,7 +73,7 @@ const sorten: Sorte[] = [
   { id: 'x', name: 'Alt', ringfarbe: '#000000', ...basis, geloescht: true },
 ];
 const DATEN: ExportDaten = {
-  grundstuecke: [],
+  grundstuecke: [], sektoren: [],
   sorten,
   baeume: [
     baum('b10', 'B-10', 'm'),

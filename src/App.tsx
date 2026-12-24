@@ -8,7 +8,9 @@ import { Karte } from './karte/Karte';
 import type { KartenSteuerung } from './karte/kartenSteuerung';
 import { bereichVon } from './logic/bereich';
 import { neueId, saisonJahr } from './logic/datensatz';
+import { speichereGrundstueck } from './db/grundstueck';
 import { aendereHain, ladeHain } from './db/repo';
+import { aendereSektor, legeSektorAn, loescheSektor } from './db/sektoren';
 import { baumPunkte, innenfarbe, RING_OHNE_SORTE } from './logic/farben';
 import {
   erstelleMerkmale,
@@ -22,8 +24,9 @@ import { naechsteBaeume } from './logic/naechste';
 import { formatiereMeter, formatiereZahl } from './logic/format';
 import { leseCsvBaeume } from './logic/csvImport';
 import { leseGeojson, planeImport, type GelesenerImport, type ImportPlan } from './logic/importGeojson';
+import { ordneSektorenZu, sektorWerte, sortiereSektoren } from './logic/sektoren';
 import { zaehleBaeume } from './logic/statistik';
-import type { Baum, Grundstueck, Position, SaisonStatus, Sorte } from './model/typen';
+import type { Baum, GeoJsonPolygon, Grundstueck, Position, SaisonStatus, Sektor, Sorte } from './model/typen';
 import { BaumEintragen } from './ui/BaumEintragen';
 import { Auswertung } from './ui/Auswertung';
 import { BaumLoeschen } from './ui/BaumLoeschen';
@@ -38,6 +41,9 @@ import { MehrfachAuswahl } from './ui/MehrfachAuswahl';
 import { Menue } from './ui/Menue';
 import { NaechsteBaeume } from './ui/NaechsteBaeume';
 import { OfflineKarte } from './ui/OfflineKarte';
+import { SektorenListe } from './ui/SektorenListe';
+import { SektorName } from './ui/SektorName';
+import { SektorPanel } from './ui/SektorPanel';
 import { SortenVerwaltung } from './ui/SortenVerwaltung';
 import { filterBeschreibung, standortFehlerText } from './ui/texte';
 import { Uebersicht } from './ui/Uebersicht';
@@ -89,6 +95,15 @@ export function App() {
   const [grenzeBearbeiten, setGrenzeBearbeiten] = useState(false);
   const [baumEintragen, setBaumEintragen] = useState(false);
   const [ausgewaehlt, setAusgewaehlt] = useState<string | null>(null);
+  const [alleSektoren, setAlleSektoren] = useState<readonly Sektor[]>([]);
+  const [sektorenOffen, setSektorenOffen] = useState(false);
+  /** Gewählter Sektor: Karte und Zahlen zeigen nur seine Bäume; null = ganzes Grundstück */
+  const [aktiverSektorId, setAktiverSektorId] = useState<string | null>(null);
+  const [sektorPanelOffen, setSektorPanelOffen] = useState(false);
+  /** Sektorgrenze wird gezeichnet; sektor null = neuer Sektor */
+  const [sektorZeichnen, setSektorZeichnen] = useState<{ sektor: Sektor | null } | null>(null);
+  /** Namenseingabe: neuer Sektor mit gezeichneter Grenze oder Umbenennen */
+  const [sektorName, setSektorName] = useState<{ neu: GeoJsonPolygon } | { sektor: Sektor } | null>(null);
   /** Mehrfachauswahl: IDs der angetippten Bäume; null = Modus aus */
   const [mehrfach, setMehrfach] = useState<ReadonlySet<string> | null>(null);
   /** Bäume, für die gerade die Löschen-Rückfrage offen ist */
@@ -116,14 +131,30 @@ export function App() {
   const [datenGeladen, setDatenGeladen] = useState(false);
   const [uebersichtOffen, setUebersichtOffen] = useState(false);
   const [naechsteOffen, setNaechsteOffen] = useState(false);
+  const sektoren = useMemo(() => sortiereSektoren(alleSektoren, sprache), [alleSektoren, sprache]);
+  const sektorVonBaum = useMemo(() => ordneSektorenZu(baeume, sektoren), [baeume, sektoren]);
+  const aktiverSektor = sektoren.find((s) => s.id === aktiverSektorId) ?? null;
+  /** Bäume des gewählten Sektors, sonst alle */
+  const sektorBaeume = useMemo(
+    () => (aktiverSektor ? baeume.filter((b) => sektorVonBaum.get(b.id) === aktiverSektor.id) : baeume),
+    [baeume, sektorVonBaum, aktiverSektor],
+  );
+  const sektorenMitWerten = useMemo(
+    () =>
+      sektoren.map((sektor) => ({
+        sektor,
+        werte: sektorWerte(baeume.filter((b) => sektorVonBaum.get(b.id) === sektor.id), sorten, sprache, saisonStatus),
+      })),
+    [sektoren, baeume, sektorVonBaum, sorten, sprache, saisonStatus],
+  );
   const statistik = useMemo(
-    () => zaehleBaeume(baeume, sorten, sprache, saisonStatus),
-    [baeume, sorten, sprache, saisonStatus],
+    () => zaehleBaeume(sektorBaeume, sorten, sprache, saisonStatus),
+    [sektorBaeume, sorten, sprache, saisonStatus],
   );
   const merkmale = useMemo(() => erstelleMerkmale(sorten, saisonStatus), [sorten, saisonStatus]);
   const treffer = useMemo(
-    () => zaehleTreffer(baeume, sorten, saisonStatus, filter),
-    [baeume, sorten, saisonStatus, filter],
+    () => zaehleTreffer(sektorBaeume, sorten, saisonStatus, filter),
+    [sektorBaeume, sorten, saisonStatus, filter],
   );
 
   const mehrfachBaeume = useMemo(
@@ -144,6 +175,7 @@ export function App() {
     const g = bestand.grundstuecke[0] ?? null;
     setGrundstueck(g);
     setBaeume(bestand.baeume);
+    setAlleSektoren(bestand.sektoren);
     setSorten(bestand.sorten);
     setSaisonStatus(status);
     setDatenGeladen(true);
@@ -160,9 +192,31 @@ export function App() {
 
   useEffect(() => speichereFilter(filter), [filter]);
 
+  // Beim Eintragen alle Bäume zeigen; ein gerade ausgewählter bleibt sichtbar, auch wenn er in einem
+  // anderen Sektor liegt (z. B. neu eingetragen oder aus der Auswertung geöffnet).
+  const sichtbareBaeume = useMemo(
+    () =>
+      !aktiverSektor || baumEintragen
+        ? baeume
+        : baeume.filter(
+            (b) => sektorVonBaum.get(b.id) === aktiverSektor.id || b.id === ausgewaehlt || mehrfach?.has(b.id),
+          ),
+    [baeume, aktiverSektor, sektorVonBaum, baumEintragen, ausgewaehlt, mehrfach],
+  );
   useEffect(() => {
-    if (karteBereit) steuerung.current?.setzeBaeume(baumPunkte(baeume, sorten, saisonStatus, filter));
-  }, [karteBereit, baeume, sorten, saisonStatus, filter]);
+    if (karteBereit) steuerung.current?.setzeBaeume(baumPunkte(sichtbareBaeume, sorten, saisonStatus, filter));
+  }, [karteBereit, sichtbareBaeume, sorten, saisonStatus, filter]);
+
+  // Beim Einzeichnen die Nachbarsektoren zeigen, sonst den gewählten oder alle.
+  useEffect(() => {
+    if (!karteBereit) return;
+    const gezeigt = sektorZeichnen
+      ? sektoren.filter((s) => s.id !== sektorZeichnen.sektor?.id)
+      : aktiverSektor
+        ? [aktiverSektor]
+        : sektoren;
+    steuerung.current?.setzeSektoren(gezeigt);
+  }, [karteBereit, sektoren, aktiverSektor, sektorZeichnen]);
 
   useEffect(() => {
     if (!hinweis) return;
@@ -184,7 +238,7 @@ export function App() {
 
   // Tipp auf einen Baum öffnet das Panel, Tipp daneben schließt es; nicht in Bearbeitungsmodi.
   const modusAktiv = useRef(false);
-  modusAktiv.current = grenzeBearbeiten || baumEintragen || gpsMessung || baumVerschieben;
+  modusAktiv.current = sektorZeichnen !== null || grenzeBearbeiten || baumEintragen || gpsMessung || baumVerschieben;
   const mehrfachAktiv = useRef(false);
   mehrfachAktiv.current = mehrfach !== null;
   useEffect(() => {
@@ -244,6 +298,8 @@ export function App() {
 
   async function importAusfuehren(plan: ImportPlan) {
     setImportPlan(null);
+    setAktiverSektorId(null);
+    setSektorPanelOffen(false);
     try {
       await fuehreImportAus(plan);
     } catch (e) {
@@ -277,6 +333,51 @@ export function App() {
     }
   }
 
+  /** Sektor wählen: nur seine Bäume zeigen, Karte dorthin, Daten öffnen; null = ganzes Grundstück. */
+  function waehleSektor(sektor: Sektor | null) {
+    setSektorenOffen(false);
+    setAusgewaehlt(null);
+    setAktiverSektorId(sektor?.id ?? null);
+    setSektorPanelOffen(sektor !== null);
+    const bereich = bereichVon(sektor ?? grundstueck, sektor ? [] : baeume);
+    if (bereich) steuerung.current?.zeigeBereich(bereich, true, sektor ? 'panel' : undefined);
+  }
+
+  function zeichneSektor(sektor: Sektor | null) {
+    setSektorenOffen(false);
+    setSektorPanelOffen(false);
+    setAusgewaehlt(null);
+    setHinweis(null);
+    setSektorZeichnen({ sektor });
+    const bereich = sektor ? bereichVon(sektor, []) : bereichVon(grundstueck, []);
+    if (bereich) steuerung.current?.zeigeBereich(bereich, true, 'zeichnen');
+  }
+
+  async function sektorSpeichern(aktion: () => Promise<Sektor | null>) {
+    try {
+      const sektor = await aktion();
+      setSektorName(null);
+      setSektorZeichnen(null);
+      await ladeDaten();
+      if (sektor) waehleSektor(sektor);
+    } catch (e) {
+      console.error(e);
+      fehler('sektoren.fehler.speichern');
+    }
+  }
+
+  async function sektorLoeschen(sektor: Sektor) {
+    if (!confirm(t('sektoren.loeschen_frage', { name: sektor.name }))) return;
+    try {
+      await loescheSektor(sektor.id);
+      waehleSektor(null);
+      await ladeDaten();
+    } catch (e) {
+      console.error(e);
+      fehler('sektoren.fehler.speichern');
+    }
+  }
+
   /** Karte auf den Baum und sein Panel öffnen. */
   function oeffneBaum(baum: Baum) {
     steuerung.current?.zeigeBaum([baum.lon, baum.lat]);
@@ -285,7 +386,7 @@ export function App() {
 
   /** Vom gerade bearbeiteten Baum zum nächsten passenden (ohne GPS). */
   function naechsterBaum(von: Baum) {
-    const [naechster] = naechsteBaeume(von, baeume, merkmale, filter, 1, von.id);
+    const [naechster] = naechsteBaeume(von, sektorBaeume, merkmale, filter, 1, von.id);
     if (naechster) oeffneBaum(naechster.baum);
     else setHinweis({ schluessel: 'naechste.kein_weiterer', art: 'info' });
   }
@@ -311,7 +412,12 @@ export function App() {
       fehler('baum.fehler.speichern');
     }
   }
-  const modus = grenzeBearbeiten
+  const zeichnet = grenzeBearbeiten || sektorZeichnen !== null;
+  const sektorPanel =
+    sektorPanelOffen && aktiverSektor && !ausgewaehlt && !mehrfach && !zeichnet && !baumEintragen && !gpsMessung
+      ? sektorenMitWerten.find((s) => s.sektor.id === aktiverSektor.id)
+      : undefined;
+  const modus = zeichnet
     ? 'app app-bearbeitung'
     : mehrfach
       ? 'app app-bearbeitung-zweizeilig'
@@ -331,7 +437,7 @@ export function App() {
         </div>
       )}
 
-      {!grenzeBearbeiten && !baumEintragen && !gpsMessung && !mehrfach && (
+      {!zeichnet && !baumEintragen && !gpsMessung && !mehrfach && (
         <div class="zaehler">
           {ansichtSaison !== null && (
             <div class="saison-ansicht" role="status">
@@ -375,6 +481,30 @@ export function App() {
               <path d="M6.5 14.7l2.2 2.2 4-4.4" />
             </svg>
           </button>
+          {aktiverSektor && (
+            <span class="filter-anzeige">
+              <button
+                type="button"
+                class="filter-oeffnen"
+                onClick={() => {
+                  setAusgewaehlt(null);
+                  setSektorPanelOffen(true);
+                }}
+              >
+                <span class="filter-name">{t('sektoren.anzeige', { name: aktiverSektor.name })}</span>
+              </button>
+              <button
+                type="button"
+                class="knopf knopf-schliessen"
+                onClick={() => waehleSektor(null)}
+                aria-label={t('sektoren.alle_zeigen')}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true" class="knopf-symbol">
+                  <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
+                </svg>
+              </button>
+            </span>
+          )}
           {istFilterAktiv(filter) && (
             <span class="filter-anzeige">
               <button type="button" class="filter-oeffnen" onClick={() => setUebersichtOffen(true)}>
@@ -407,7 +537,7 @@ export function App() {
         </div>
       )}
 
-      {!grenzeBearbeiten && !baumEintragen && !gpsMessung && !mehrfach && !ausgewaehlt && (
+      {!zeichnet && !baumEintragen && !gpsMessung && !mehrfach && !ausgewaehlt && !sektorPanel && (
         <nav class="leiste">
           <button type="button" class="knopf" onClick={() => setMenueOffen(true)} aria-label={t('menue.oeffnen')}>
             <svg viewBox="0 0 24 24" aria-hidden="true" class="knopf-symbol">
@@ -448,8 +578,14 @@ export function App() {
       {grenzeBearbeiten && steuerung.current && (
         <GrenzBearbeitung
           steuerung={steuerung.current}
-          grundstueck={grundstueck}
-          beiGespeichert={(g) => {
+          titel={t(grundstueck ? 'grundstueck.bearbeiten' : 'grundstueck.zeichnen')}
+          anleitung="grundstueck.anleitung"
+          gpsTitel="grundstueck.gps_titel"
+          gpsAnleitung="grundstueck.gps_anleitung"
+          vorhanden={grundstueck?.polygon ?? null}
+          verstecke="grundstueck"
+          beiSpeichern={async (polygon) => {
+            const g = await speichereGrundstueck(polygon, grundstueck, t('grundstueck.standard_name'));
             setGrenzeBearbeiten(false);
             setGrundstueck(g);
             steuerung.current?.setzeGrundstueck(g.polygon);
@@ -457,6 +593,70 @@ export function App() {
           }}
           beiAbbruch={() => setGrenzeBearbeiten(false)}
           beiFehler={() => fehler('grundstueck.fehler.speichern')}
+        />
+      )}
+
+      {sektorZeichnen && steuerung.current && (
+        <GrenzBearbeitung
+          steuerung={steuerung.current}
+          titel={
+            sektorZeichnen.sektor
+              ? t('sektoren.bearbeiten_titel', { name: sektorZeichnen.sektor.name })
+              : t('sektoren.zeichnen')
+          }
+          anleitung="sektoren.anleitung"
+          gpsTitel="grundstueck.gps_titel"
+          gpsAnleitung="sektoren.gps_anleitung"
+          vorhanden={sektorZeichnen.sektor?.polygon ?? null}
+          verstecke="baeume"
+          fangGrenzen={[
+            ...sektoren.filter((s) => s.id !== sektorZeichnen.sektor?.id).map((s) => s.polygon),
+            ...(grundstueck ? [grundstueck.polygon] : []),
+          ]}
+          beiSpeichern={async (polygon) => {
+            const { sektor } = sektorZeichnen;
+            // Neuer Sektor: erst den Namen erfragen; Abbrechen dort führt zurück zur Zeichnung.
+            if (sektor) await sektorSpeichern(() => aendereSektor(sektor.id, { polygon }));
+            else setSektorName({ neu: polygon });
+          }}
+          beiAbbruch={() => setSektorZeichnen(null)}
+          beiFehler={() => fehler('sektoren.fehler.speichern')}
+        />
+      )}
+
+      {sektorPanel && (
+        <SektorPanel
+          sektor={sektorPanel.sektor}
+          werte={sektorPanel.werte}
+          saison={gezeigteSaison}
+          beiUmbenennen={() => setSektorName({ sektor: sektorPanel.sektor })}
+          beiGrenze={() => zeichneSektor(sektorPanel.sektor)}
+          beiLoeschen={() => void sektorLoeschen(sektorPanel.sektor)}
+          beiSchliessen={() => setSektorPanelOffen(false)}
+        />
+      )}
+
+      {sektorName && (
+        <SektorName
+          sektor={'sektor' in sektorName ? sektorName.sektor : null}
+          sektoren={sektoren}
+          beiSpeichern={(name) =>
+            sektorSpeichern(() =>
+              'sektor' in sektorName ? aendereSektor(sektorName.sektor.id, { name }) : legeSektorAn(name, sektorName.neu),
+            )
+          }
+          beiAbbrechen={() => setSektorName(null)}
+        />
+      )}
+
+      {sektorenOffen && (
+        <SektorenListe
+          sektoren={sektorenMitWerten}
+          aktiv={aktiverSektor?.id ?? null}
+          anzahlOhne={baeume.filter((b) => !b.geloescht && !sektorVonBaum.has(b.id)).length}
+          beiWahl={(id) => waehleSektor(sektoren.find((s) => s.id === id) ?? null)}
+          beiNeu={() => zeichneSektor(null)}
+          beiSchliessen={() => setSektorenOffen(false)}
         />
       )}
 
@@ -479,7 +679,7 @@ export function App() {
         <MehrfachAuswahl
           steuerung={steuerung.current}
           auswahl={mehrfachBaeume}
-          baeume={baeume}
+          baeume={sektorBaeume}
           beiHinzufuegen={(ids) => setMehrfach((alt) => new Set([...(alt ?? []), ...ids]))}
           sorten={sorten}
           saison={gezeigteSaison}
@@ -578,6 +778,10 @@ export function App() {
             setMenueOffen(false);
             setSortenOffen(true);
           }}
+          beiSektoren={() => {
+            setMenueOffen(false);
+            setSektorenOffen(true);
+          }}
           beiOfflineKarte={() => {
             setMenueOffen(false);
             setOfflineOffen(true);
@@ -616,7 +820,7 @@ export function App() {
           filterText={istFilterAktiv(filter) ? filterBeschreibung(filter, filterSorte?.name ?? null, t) : null}
           sorten={sorten}
           merkmale={merkmale}
-          suche={(standort) => naechsteBaeume(standort, baeume, merkmale, filter, ANZAHL_NAECHSTE)}
+          suche={(standort) => naechsteBaeume(standort, sektorBaeume, merkmale, filter, ANZAHL_NAECHSTE)}
           beiWahl={(baum) => {
             setNaechsteOffen(false);
             oeffneBaum(baum);

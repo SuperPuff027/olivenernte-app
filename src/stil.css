@@ -19,6 +19,15 @@
   --farbe-warnung-sanft: #fdecee;
   --farbe-erfolg: #1b5e20;
   --schatten: 0 1px 2px rgb(0 0 0 / 25%), 0 4px 16px rgb(0 0 0 / 28%);
+  /* Kurven im Graphen: feste Reihenfolge, mit dem Palettenprüfer auf Farbfehlsichtigkeit geprüft */
+  --serie-1: #257de0;
+  --serie-2: #f47230;
+  --serie-3: #00b894;
+  --serie-4: #f2a600;
+  --serie-5: #ee7fac;
+  --serie-6: #008a17;
+  --serie-7: #6a4ce2;
+  --serie-8: #ec4647;
   --touch-min: 56px;
   --abstand: 12px;
   --radius: 16px;
@@ -48,6 +57,14 @@
   --farbe-warnung: #ff9aa2;
   --farbe-warnung-sanft: #45232a;
   --farbe-erfolg: #8fd694;
+  --serie-1: #338ced;
+  --serie-2: #e76624;
+  --serie-3: #00a888;
+  --serie-4: #d28e05;
+  --serie-5: #e24d8b;
+  --serie-6: #0aac23;
+  --serie-7: #9887ef;
+  --serie-8: #eb6263;
   --schatten: 0 1px 2px rgb(0 0 0 / 50%), 0 4px 16px rgb(0 0 0 / 50%);
 }
 
@@ -1247,6 +1264,133 @@ body,
   fill: rgb(255 214 0 / 22%);
   stroke: #ffd600;
   stroke-width: 3.5;
+}
+
+.leiste .knopf:first-child {
+  flex: none;
+}
+
+/* Sektoren */
+.wahl-eintrag[aria-pressed='true'] {
+  border: 2.5px solid var(--farbe-akzent);
+  background: var(--farbe-akzent-sanft);
+}
+
+.sektor-saison {
+  margin-top: 0;
+}
+
+.kacheln {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 8px 0 0;
+}
+
+.kachel {
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: var(--farbe-flaeche-2);
+}
+
+.kachel dt {
+  font-size: 0.85rem;
+  color: var(--farbe-text-leise);
+}
+
+.kachel dd {
+  margin: 2px 0 0;
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+
+.kachel .kachel-hilfe {
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--farbe-text-leise);
+}
+
+.sektor-zeile {
+  display: flex;
+  align-items: center;
+  gap: var(--abstand);
+  min-height: 48px;
+  padding: 4px 8px;
+}
+
+.sektor-zeile > strong {
+  min-width: 2.2em;
+  text-align: right;
+}
+
+/* Graph: Ertrag über die Jahre */
+.kurve {
+  margin: 8px 0 16px;
+}
+
+.kurve svg {
+  display: block;
+  width: 100%;
+  max-width: 640px;
+  height: auto;
+}
+
+.kurve-text {
+  fill: var(--farbe-text-leise);
+  font-size: 12px;
+}
+
+.kurve-jahr {
+  fill: var(--farbe-text);
+  font-weight: 700;
+}
+
+.kurve-raster {
+  stroke: var(--farbe-linie);
+  stroke-width: 1;
+}
+
+.kurve-marke {
+  stroke: var(--farbe-rand);
+  stroke-width: 1;
+}
+
+.kurve-linie {
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.kurve-punkt {
+  stroke: var(--farbe-flaeche);
+  stroke-width: 2;
+}
+
+.kurve-legende {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+}
+
+.kurve-legende li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0;
+}
+
+.kurve-legende li > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.kurve-farbe {
+  flex: none;
+  width: 18px;
+  height: 4px;
+  border-radius: 2px;
 }
 
 @keyframes hochfahren {

@@ -9,6 +9,7 @@ import { ladeExportDaten } from './export';
 import { speichereGrundstueck } from './grundstueck';
 import { fuehreImportAus, ladeBestand } from './import';
 import { aendereSaisonStatus } from './repo';
+import { legeSektorAn } from './sektoren';
 import { legeSorteAn } from './sorten';
 
 // Beliebige Testkoordinaten
@@ -23,6 +24,7 @@ async function tabellen() {
   const sortiert = <T>(liste: T[]) => [...liste].sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
   return {
     grundstuecke: sortiert(await db.grundstuecke.toArray()),
+    sektoren: sortiert(await db.sektoren.toArray()),
     baeume: sortiert(await db.baeume.toArray()),
     sorten: sortiert(await db.sorten.toArray()),
     saison: sortiert(await db.saison_status.toArray()),
@@ -36,6 +38,7 @@ beforeEach(async () => {
 describe('Export aus der Datenbank und Wiederherstellung', () => {
   it('stellt nach dem Leeren der Datenbank alles wieder her', async () => {
     await speichereGrundstueck(QUADRAT, null, 'Test');
+    await legeSektorAn('Nordhang', QUADRAT);
     const memecik = await legeSorteAn('Memecik', '#1e88e5');
     await legeSorteAn('Gemlik', '#795548');
     const { baum: b1 } = await legeBaumAn([10.002, 20.003], 2.5);

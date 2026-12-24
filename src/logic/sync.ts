@@ -7,7 +7,7 @@
 // die Tests nutzen ihn als simulierten Server.
 
 /** Tabellen, die abgeglichen werden (Geräte-Einstellungen und Sensoren nicht). */
-export const SYNC_TABELLEN = ['grundstuecke', 'sorten', 'baeume', 'saison_status', 'hain'] as const;
+export const SYNC_TABELLEN = ['grundstuecke', 'sektoren', 'sorten', 'baeume', 'saison_status', 'hain'] as const;
 export type SyncTabelle = (typeof SYNC_TABELLEN)[number];
 
 /** Ein Datensatz, wie er übertragen wird: vollständiger Inhalt inkl. aktualisiert_am und geloescht. */

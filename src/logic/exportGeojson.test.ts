@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Baum, Grundstueck, SaisonStatus, Sorte } from '../model/typen';
+import type { Sektor, Baum, Grundstueck, SaisonStatus, Sorte } from '../model/typen';
 import { erstelleExport, exportDateiname, type ExportDaten } from './exportGeojson';
 import { leseGeojson, planeImport } from './importGeojson';
 
@@ -68,7 +68,9 @@ const saisonStatus: SaisonStatus[] = [
   status('b-4', 2026, { status: 'bereit' }),
 ];
 
-const DATEN: ExportDaten = { grundstuecke: [grundstueck], baeume, sorten, saisonStatus };
+const sektor: Sektor = { ...grundstueck, id: 's-nord', name: 'Nord' };
+
+const DATEN: ExportDaten = { grundstuecke: [grundstueck], sektoren: [sektor, { ...sektor, id: 's-alt', geloescht: true }], baeume, sorten, saisonStatus };
 const JETZT = new Date('2026-09-29T12:00:00Z');
 
 /** Export → Text → Import in einen leeren Bestand */
@@ -77,7 +79,7 @@ function rundreise(daten: ExportDaten) {
   const gelesen = leseGeojson(JSON.parse(text));
   if (!gelesen.ok) throw new Error(gelesen.fehler);
   let n = 0;
-  return planeImport(gelesen.daten, { grundstuecke: [], baeume: [], sorten: [] }, JETZT, () => `neu-${++n}`, 'de');
+  return planeImport(gelesen.daten, { grundstuecke: [], sektoren: [], baeume: [], sorten: [] }, JETZT, () => `neu-${++n}`, 'de');
 }
 
 const nachId = <T extends { id: string }>(liste: readonly T[]) => [...liste].sort((a, b) => a.id.localeCompare(b.id));
@@ -89,6 +91,7 @@ describe('Export und Import (Rundreise)', () => {
     const plan = rundreise(DATEN);
     expect(plan.uebersprungen).toEqual([]);
     expect(plan.grundstueck).toEqual({ ersetzt: false, datensatz: grundstueck });
+    expect(plan.sektoren).toEqual([sektor]);
     expect(nachId(plan.baeume)).toEqual(nachId(baeume.filter((b) => !b.geloescht)));
     expect(nachId(plan.neueSorten)).toEqual(nachId(sorten.filter((s) => !s.geloescht)));
     expect(nachSchluessel(plan.saisonStatus)).toEqual(
@@ -106,12 +109,12 @@ describe('Export und Import (Rundreise)', () => {
     const gelesen = leseGeojson(JSON.parse(text));
     if (!gelesen.ok) throw new Error(gelesen.fehler);
     const erster = rundreise(DATEN);
-    const bestand = { grundstuecke: [erster.grundstueck!.datensatz], baeume: erster.baeume, sorten: erster.neueSorten };
+    const bestand = { grundstuecke: [erster.grundstueck!.datensatz], sektoren: erster.sektoren, baeume: erster.baeume, sorten: erster.neueSorten };
     const zweiter = planeImport(gelesen.daten, bestand, JETZT, () => 'neu', 'de');
     expect(zweiter.baeume).toEqual([]);
     expect(zweiter.neueSorten).toEqual([]);
     expect(zweiter.saisonStatus).toEqual([]);
-    expect(zweiter.uebersprungen.map((u) => u.grund)).toEqual(['nummer_vorhanden', 'nummer_vorhanden', 'nummer_vorhanden']);
+    expect(zweiter.uebersprungen.map((u) => u.grund)).toEqual(['sektor_vorhanden', 'nummer_vorhanden', 'nummer_vorhanden', 'nummer_vorhanden']);
   });
 });
 
@@ -121,7 +124,7 @@ describe('erstelleExport', () => {
 
   it('ist eine FeatureCollection mit Grundstück und aktiven Bäumen', () => {
     expect(geojson.type).toBe('FeatureCollection');
-    expect(geojson.features.map((f) => f.properties.typ)).toEqual(['grundstueck', 'baum', 'baum', 'baum']);
+    expect(geojson.features.map((f) => f.properties.typ)).toEqual(['grundstueck', 'sektor', 'baum', 'baum', 'baum']);
     expect(baumFeature('B-4')).toBeUndefined();
   });
 

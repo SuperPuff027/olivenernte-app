@@ -1,19 +1,26 @@
+import type { ComponentChildren } from 'preact';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { ladeBestand } from '../db/import';
 import { ladeAlleSaisonStatus, ladeHain } from '../db/repo';
+import { ladeSektoren } from '../db/sektoren';
 import { useSprache } from '../i18n/kontext';
 import {
   baeumeNachErtrag,
   ernten,
+  ertragProSektorUndJahr,
   ertragProSorteUndJahr,
   fuellstandGegenErtrag,
   type BaumErtrag,
   type Ernte,
+  type JahresWert,
+  type SektorZeile,
 } from '../logic/auswertung';
 import { RING_OHNE_SORTE } from '../logic/farben';
 import { formatiereKg, formatiereZahl } from '../logic/format';
-import type { Baum, Sorte } from '../model/typen';
+import { ordneSektorenZu } from '../logic/sektoren';
+import type { Baum, Sektor, Sorte } from '../model/typen';
 import { Blatt } from './Blatt';
+import { ErtragKurve, type KurvenReihe } from './ErtragKurve';
 
 interface Props {
   /** Angezeigte Saison als Vorauswahl */
@@ -25,10 +32,15 @@ interface Props {
 }
 
 const RANGLISTE_ANZAHL = 5;
+/** So viele Kurvenfarben sind auch bei Farbfehlsichtigkeit unterscheidbar (--serie-1 … 8). */
+const MAX_KURVEN = 8;
 
 interface Daten {
   alleErnten: Ernte[];
   sorten: readonly Sorte[];
+  sektoren: readonly Sektor[];
+  /** Baum-ID → Sektor-ID */
+  zuordnung: ReadonlyMap<string, string>;
   fuellstandMax: number;
 }
 
@@ -40,11 +52,13 @@ export function Auswertung({ saison, beiBaum, beiSchliessen, beiFehler }: Props)
   const [jahr, setJahr] = useState<number | null>(saison);
 
   useEffect(() => {
-    void Promise.all([ladeBestand(), ladeAlleSaisonStatus(), ladeHain()])
-      .then(([bestand, status, hain]) =>
+    void Promise.all([ladeBestand(), ladeAlleSaisonStatus(), ladeHain(), ladeSektoren()])
+      .then(([bestand, status, hain, sektoren]) =>
         setDaten({
           alleErnten: ernten(bestand.baeume, bestand.sorten, status),
           sorten: bestand.sorten,
+          sektoren,
+          zuordnung: ordneSektorenZu(bestand.baeume, sektoren),
           fuellstandMax: hain.fuellstand_max,
         }),
       )
@@ -98,16 +112,38 @@ export function Auswertung({ saison, beiBaum, beiSchliessen, beiFehler }: Props)
     </ul>
   );
 
-  return (
-    <Blatt titel={t('auswertung.titel')} beiSchliessen={beiSchliessen}>
-      <p class="panel-hilfe">{t('auswertung.hinweis')}</p>
+  const sektorZeilen = ertragProSektorUndJahr(daten.alleErnten, daten.sektoren, daten.zuordnung, sprache);
+  const summe = (z: SektorZeile) => [...z.proJahr.values()].reduce((a, w) => a + w.kg, 0);
+  const mitErtrag = sektorZeilen.filter((z) => z.sektor !== null && z.proJahr.size > 0);
+  // Mehr Farben wären nicht sicher unterscheidbar: dann die ertragreichsten, in Namensreihenfolge.
+  const gezeigt = new Set([...mitErtrag].sort((a, b) => summe(b) - summe(a)).slice(0, MAX_KURVEN));
+  const kurven: KurvenReihe[] = mitErtrag
+    .filter((z) => gezeigt.has(z))
+    .map((z) => ({
+      id: z.sektor?.id ?? '',
+      name: z.sektor?.name ?? '',
+      werte: new Map([...z.proJahr].map(([j, w]) => [j, w.kg])),
+    }));
 
-      <h3>{t('auswertung.pro_sorte')}</h3>
+  const ertragTabelle = (
+    kopf: string,
+    zeilen: { id: string; kopf: ComponentChildren; proJahr: ReadonlyMap<number, JahresWert> }[],
+  ) => {
+    const zelle = (w: JahresWert | undefined) =>
+      w ? (
+        <>
+          {kg(w.kg)}
+          <small>{anzahlBaeume(w.baeume)}</small>
+        </>
+      ) : (
+        '–'
+      );
+    return (
       <div class="tabelle-rahmen">
         <table class="auswertung-tabelle">
           <thead>
             <tr>
-              <th scope="col">{t('baum.sorte')}</th>
+              <th scope="col">{kopf}</th>
               {tabelle.jahre.map((j) => (
                 <th key={j} scope="col">
                   {j}
@@ -116,54 +152,72 @@ export function Auswertung({ saison, beiBaum, beiSchliessen, beiFehler }: Props)
             </tr>
           </thead>
           <tbody>
-            {tabelle.zeilen.map((z) => (
-              <tr key={z.sorte?.id ?? ''}>
-                <th scope="row">
-                  <span
-                    class="sorte-punkt klein"
-                    style={{ borderColor: z.sorte?.ringfarbe ?? RING_OHNE_SORTE }}
-                    aria-hidden="true"
-                  />
-                  {z.sorte?.name ?? t('sorten.ohne_sorte')}
-                </th>
-                {tabelle.jahre.map((j) => {
-                  const w = z.proJahr.get(j);
-                  return (
-                    <td key={j}>
-                      {w ? (
-                        <>
-                          {kg(w.kg)}
-                          <small>{anzahlBaeume(w.baeume)}</small>
-                        </>
-                      ) : (
-                        '–'
-                      )}
-                    </td>
-                  );
-                })}
+            {zeilen.map((z) => (
+              <tr key={z.id}>
+                <th scope="row">{z.kopf}</th>
+                {tabelle.jahre.map((j) => (
+                  <td key={j}>{zelle(z.proJahr.get(j))}</td>
+                ))}
               </tr>
             ))}
           </tbody>
           <tfoot>
             <tr>
               <th scope="row">{t('auswertung.gesamt')}</th>
-              {tabelle.jahre.map((j) => {
-                const w = tabelle.summeProJahr.get(j);
-                return (
-                  <td key={j}>
-                    {w && (
-                      <>
-                        {kg(w.kg)}
-                        <small>{anzahlBaeume(w.baeume)}</small>
-                      </>
-                    )}
-                  </td>
-                );
-              })}
+              {tabelle.jahre.map((j) => (
+                <td key={j}>{zelle(tabelle.summeProJahr.get(j))}</td>
+              ))}
             </tr>
           </tfoot>
         </table>
       </div>
+    );
+  };
+
+  return (
+    <Blatt titel={t('auswertung.titel')} beiSchliessen={beiSchliessen}>
+      <p class="panel-hilfe">{t('auswertung.hinweis')}</p>
+
+      <h3>{t('auswertung.pro_sorte')}</h3>
+      {ertragTabelle(
+        t('baum.sorte'),
+        tabelle.zeilen.map((z) => ({
+          id: z.sorte?.id ?? '',
+          kopf: (
+            <>
+              <span
+                class="sorte-punkt klein"
+                style={{ borderColor: z.sorte?.ringfarbe ?? RING_OHNE_SORTE }}
+                aria-hidden="true"
+              />
+              {z.sorte?.name ?? t('sorten.ohne_sorte')}
+            </>
+          ),
+          proJahr: z.proJahr,
+        })),
+      )}
+
+      <h3>{t('auswertung.pro_sektor')}</h3>
+      {daten.sektoren.length === 0 ? (
+        <p class="panel-hilfe">{t('auswertung.keine_sektoren')}</p>
+      ) : (
+        <>
+          {kurven.length > 0 && (
+            <ErtragKurve reihen={kurven} jahre={tabelle.jahre} beschriftung={t('auswertung.pro_sektor')} />
+          )}
+          {mitErtrag.length > kurven.length && (
+            <p class="panel-hilfe">{t('auswertung.kurve_auswahl', { n: MAX_KURVEN })}</p>
+          )}
+          {ertragTabelle(
+            t('sektoren.sektor'),
+            sektorZeilen.map((z) => ({
+              id: z.sektor?.id ?? '',
+              kopf: z.sektor?.name ?? t('sektoren.ohne_sektor'),
+              proJahr: z.proJahr,
+            })),
+          )}
+        </>
+      )}
 
       <div class="saison-wahl" role="group" aria-label={t('saison.titel')}>
         {tabelle.jahre.map((j) => (

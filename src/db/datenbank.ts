@@ -7,6 +7,7 @@ import {
   type Grundstueck,
   type HainEinstellungen,
   type SaisonStatus,
+  type Sektor,
   type Sensor,
   type Sorte,
   type SyncMeta,
@@ -15,6 +16,7 @@ import {
 
 export class OlivenDatenbank extends Dexie {
   grundstuecke!: Table<Grundstueck, string>;
+  sektoren!: Table<Sektor, string>;
   sorten!: Table<Sorte, string>;
   baeume!: Table<Baum, string>;
   saison_status!: Table<SaisonStatus, [string, number]>;
@@ -51,6 +53,8 @@ export class OlivenDatenbank extends Dexie {
       });
     // v3: Abgleich zwischen Geräten (bestätigte Fassungen und Lesezeiger)
     this.version(3).stores({ sync_stand: '[tabelle+schluessel]', sync_meta: 'id' });
+    // v4: Sektoren des Grundstücks
+    this.version(4).stores({ sektoren: 'id' });
   }
 }
 

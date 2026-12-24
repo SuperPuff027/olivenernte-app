@@ -1,23 +1,46 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { speichereGrundstueck } from '../db/grundstueck';
+import type { Schluessel } from '../i18n';
 import { useSprache } from '../i18n/kontext';
 import { starteGrenzEditor, type GrenzEditor } from '../karte/grenzEditor';
 import type { KartenSteuerung } from '../karte/kartenSteuerung';
 import { alsPolygon, entfernePunkt, fuegePunktEin, offenerRing, pruefeRing, verschiebePunkt } from '../logic/polygon';
-import type { Grundstueck, Position } from '../model/typen';
+import { fangePunkt } from '../logic/sektoren';
+import type { GeoJsonPolygon, Position } from '../model/typen';
 import { GpsMessung } from './GpsMessung';
 
 interface Props {
   steuerung: KartenSteuerung;
-  grundstueck: Grundstueck | null;
-  beiGespeichert: (grundstueck: Grundstueck) => void;
+  titel: string;
+  anleitung: Schluessel;
+  gpsTitel: Schluessel;
+  gpsAnleitung: Schluessel;
+  /** Vorhandene Grenze zum Bearbeiten; null = neu zeichnen */
+  vorhanden: GeoJsonPolygon | null;
+  /** Beim Einzeichnen auszublenden: die alte Grundstücksgrenze oder die Bäume */
+  verstecke: 'grundstueck' | 'baeume';
+  /** Grenzen, an denen gesetzte Punkte einrasten */
+  fangGrenzen?: readonly GeoJsonPolygon[];
+  beiSpeichern: (polygon: GeoJsonPolygon) => Promise<void>;
   beiAbbruch: () => void;
   beiFehler: () => void;
 }
 
-export function GrenzBearbeitung({ steuerung, grundstueck, beiGespeichert, beiAbbruch, beiFehler }: Props) {
+/** Zeichnen und Bearbeiten einer Grenze (Grundstück oder Sektor) mit ziehbaren Eckpunkten. */
+export function GrenzBearbeitung({
+  steuerung,
+  titel,
+  anleitung,
+  gpsTitel,
+  gpsAnleitung,
+  vorhanden,
+  verstecke,
+  fangGrenzen = [],
+  beiSpeichern,
+  beiAbbruch,
+  beiFehler,
+}: Props) {
   const { t } = useSprache();
-  const [ring, setRing] = useState<Position[]>(() => (grundstueck ? offenerRing(grundstueck.polygon) : []));
+  const [ring, setRing] = useState<Position[]>(() => (vorhanden ? offenerRing(vorhanden) : []));
   const [verlauf, setVerlauf] = useState<Position[][]>([]);
   const [ausgewaehlt, setAusgewaehlt] = useState<number | null>(null);
   const [speichert, setSpeichert] = useState(false);
@@ -31,16 +54,20 @@ export function GrenzBearbeitung({ steuerung, grundstueck, beiGespeichert, beiAb
     setRing(neu);
     setAusgewaehlt(null);
   };
-  const aktionen = useRef({ aendere, ring, setAusgewaehlt, misst: false });
-  aktionen.current = { aendere, ring, setAusgewaehlt, misst: messung !== null };
+  const fange = (punkt: Position) =>
+    fangePunkt(punkt, fangGrenzen.map(offenerRing), (p) => steuerung.karte.project([p[0], p[1]]));
+  const aktionen = useRef({ aendere, ring, setAusgewaehlt, fange, misst: false });
+  aktionen.current = { aendere, ring, setAusgewaehlt, fange, misst: messung !== null };
 
   useEffect(() => {
-    steuerung.zeigeGrundstueck(false);
+    const zeigeVerstecktes = (sichtbar: boolean) =>
+      verstecke === 'baeume' ? steuerung.zeigeBaeume(sichtbar) : steuerung.zeigeGrundstueck(sichtbar);
+    zeigeVerstecktes(false);
     steuerung.beiGeladen(() => {
       editor.current = starteGrenzEditor(steuerung.karte, {
         // Während der GPS-Messung setzen Tipps keine Punkte.
-        beiTipp: (p) => !aktionen.current.misst && aktionen.current.aendere(fuegePunktEin(aktionen.current.ring, p)),
-        beiVerschieben: (i, p) => aktionen.current.aendere(verschiebePunkt(aktionen.current.ring, i, p)),
+        beiTipp: (p) => !aktionen.current.misst && aktionen.current.aendere(fuegePunktEin(aktionen.current.ring, aktionen.current.fange(p))),
+        beiVerschieben: (i, p) => aktionen.current.aendere(verschiebePunkt(aktionen.current.ring, i, aktionen.current.fange(p))),
         beiAuswahl: (i) => !aktionen.current.misst && aktionen.current.setAusgewaehlt((alt) => (alt === i ? null : i)),
       });
       editor.current.zeige(aktionen.current.ring, null);
@@ -48,7 +75,7 @@ export function GrenzBearbeitung({ steuerung, grundstueck, beiGespeichert, beiAb
     return () => {
       editor.current?.beende();
       editor.current = null;
-      steuerung.zeigeGrundstueck(true);
+      zeigeVerstecktes(true);
     };
   }, [steuerung]);
 
@@ -75,19 +102,20 @@ export function GrenzBearbeitung({ steuerung, grundstueck, beiGespeichert, beiAb
     if (fehler || speichert) return;
     setSpeichert(true);
     try {
-      beiGespeichert(await speichereGrundstueck(alsPolygon(ring), grundstueck, t('grundstueck.standard_name')));
+      await beiSpeichern(alsPolygon(ring));
     } catch (e) {
       console.error(e);
-      setSpeichert(false);
       beiFehler();
+    } finally {
+      setSpeichert(false);
     }
   }
 
   return (
     <>
       <div class="bearbeitung-kopf">
-        <strong>{t(grundstueck ? 'grundstueck.bearbeiten' : 'grundstueck.zeichnen')}</strong>
-        <span>{t('grundstueck.anleitung')}</span>
+        <strong>{titel}</strong>
+        {ring.length < 3 && <span>{t(anleitung)}</span>}
         <span class={fehler && ring.length > 0 ? 'bearbeitung-fehler' : undefined}>
           {t('grundstueck.punkte', { n: ring.length })}
           {fehler && ring.length > 0 && ` · ${t(`grundstueck.fehler.${fehler}`)}`}
@@ -97,8 +125,8 @@ export function GrenzBearbeitung({ steuerung, grundstueck, beiGespeichert, beiAb
       {messung && (
         <GpsMessung
           steuerung={steuerung}
-          titel="grundstueck.gps_titel"
-          anleitung="grundstueck.gps_anleitung"
+          titel={gpsTitel}
+          anleitung={gpsAnleitung}
           beiAbbrechen={() => setMessung(null)}
           beiUebernehmen={([lon, lat]) => {
             const punkt: Position = [lon, lat];

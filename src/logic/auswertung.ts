@@ -1,5 +1,6 @@
-import type { Baum, SaisonStatus, Sorte } from '../model/typen';
+import type { Baum, SaisonStatus, Sektor, Sorte } from '../model/typen';
 import type { Sprache } from './sprache';
+import { sortiereSektoren } from './sektoren';
 import { sortiereSorten } from './sorten';
 
 // Auswertungen über alle Saisons: Ertrag pro Sorte und Jahr, Bäume nach Ertrag,
@@ -79,6 +80,38 @@ export function ertragProSorteUndJahr(
   const ohne = proSorte.get(null);
   if (ohne) zeilen.push({ sorte: null, proJahr: gerundet(ohne) });
   return { jahre: [...summe.keys()].sort((a, b) => b - a), zeilen, summeProJahr: gerundet(summe) };
+}
+
+export interface SektorZeile {
+  /** null = Bäume außerhalb aller Sektoren */
+  sektor: Sektor | null;
+  proJahr: Map<number, JahresWert>;
+}
+
+/**
+ * Ertrag pro Sektor und Jahr; alle Sektoren nach Namen (auch ohne Ertrag), „ohne Sektor“ zuletzt und nur
+ * mit Ertrag. Es gilt die heutige Zuordnung der Bäume, auch für frühere Jahre.
+ */
+export function ertragProSektorUndJahr(
+  alleErnten: readonly Ernte[],
+  sektoren: readonly Sektor[],
+  zuordnung: ReadonlyMap<string, string>,
+  sprache: Sprache,
+): SektorZeile[] {
+  const proSektor = new Map<string | null, Map<number, JahresWert>>();
+  for (const e of alleErnten) {
+    const id = zuordnung.get(e.baum.id) ?? null;
+    const karte = proSektor.get(id) ?? new Map<number, JahresWert>();
+    addiere(karte, e.jahr, e.kg);
+    proSektor.set(id, karte);
+  }
+  const zeilen: SektorZeile[] = sortiereSektoren(sektoren, sprache).map((s) => ({
+    sektor: s,
+    proJahr: gerundet(proSektor.get(s.id) ?? new Map<number, JahresWert>()),
+  }));
+  const ohne = proSektor.get(null);
+  if (ohne) zeilen.push({ sektor: null, proJahr: gerundet(ohne) });
+  return zeilen;
 }
 
 export interface BaumErtrag {

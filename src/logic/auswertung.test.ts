@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Baum, SaisonStatus, Sorte } from '../model/typen';
-import { baeumeNachErtrag, ernten, ertragProSorteUndJahr, fuellstandGegenErtrag } from './auswertung';
+import type { Baum, SaisonStatus, Sektor, Sorte } from '../model/typen';
+import { baeumeNachErtrag, ernten, ertragProSektorUndJahr, ertragProSorteUndJahr, fuellstandGegenErtrag } from './auswertung';
 
 const basis = { aktualisiert_am: '2026-01-01T00:00:00.000Z', geloescht: false };
 // Beliebige Testposition
@@ -119,5 +119,24 @@ describe('fuellstandGegenErtrag', () => {
 
   it('Stufen über dem aktuellen Maximum werden angehängt', () => {
     expect(fuellstandGegenErtrag(alle, null, 3).map((s) => s.stufe)).toEqual([1, 2, 3, 4, 5]);
+  });
+});
+
+describe('ertragProSektorUndJahr', () => {
+  const sektor = (id: string, name: string): Sektor => ({ id, name, polygon: { type: 'Polygon', coordinates: [[]] }, ...basis });
+
+  it('summiert nach Sektor und Jahr; ohne Sektor zuletzt', () => {
+    const alle = ernten(
+      [baum('B-1', null), baum('B-2', null), baum('B-3', null)],
+      [],
+      [ernte('B-1', 2025, 30), ernte('B-2', 2025, 12.5), ernte('B-1', 2026, 10), ernte('B-3', 2026, 7), ernte('B-2', 2026, null)],
+    );
+    const zuordnung = new Map([['B-1', 's'], ['B-2', 's']]);
+    const zeilen = ertragProSektorUndJahr(alle, [sektor('s', 'Süd'), sektor('n', 'Nord')], zuordnung, 'de');
+    expect(zeilen.map((z) => z.sektor?.name ?? null)).toEqual(['Nord', 'Süd', null]);
+    expect([...zeilen[0]!.proJahr]).toEqual([]);
+    expect(zeilen[1]!.proJahr.get(2025)).toEqual({ kg: 42.5, baeume: 2 });
+    expect(zeilen[1]!.proJahr.get(2026)).toEqual({ kg: 10, baeume: 1 });
+    expect(zeilen[2]!.proJahr.get(2026)).toEqual({ kg: 7, baeume: 1 });
   });
 });

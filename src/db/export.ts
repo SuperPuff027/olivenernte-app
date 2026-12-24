@@ -4,11 +4,12 @@ import { ladeAktive } from './repo';
 
 /** Alle aktiven Daten für den Export, inkl. Saisonstatus aller Jahre. */
 export async function ladeExportDaten(): Promise<ExportDaten> {
-  const [grundstuecke, baeume, sorten, saisonStatus] = await Promise.all([
+  const [grundstuecke, sektoren, baeume, sorten, saisonStatus] = await Promise.all([
     ladeAktive(db.grundstuecke),
+    ladeAktive(db.sektoren),
     ladeAktive(db.baeume),
     ladeAktive(db.sorten),
     db.saison_status.toArray().then((alle) => alle.filter((s) => !s.geloescht)),
   ]);
-  return { grundstuecke, baeume, sorten, saisonStatus };
+  return { grundstuecke, sektoren, baeume, sorten, saisonStatus };
 }

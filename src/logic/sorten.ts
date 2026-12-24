@@ -49,10 +49,10 @@ export function sortiereSorten(sorten: readonly Sorte[], sprache: Sprache): Sort
   return [...sorten].sort((a, b) => vergleiche(a.name, b.name, sprache));
 }
 
-/** Prüft einen Sortennamen; eigeneId schließt die gerade umbenannte Sorte aus. */
+/** Prüft den Namen einer Sorte oder eines Sektors; eigeneId schließt die gerade umbenannte Sorte aus. */
 export function pruefeSortenname(
   name: string,
-  sorten: readonly Sorte[],
+  sorten: readonly Pick<Sorte, 'id' | 'name' | 'geloescht'>[],
   sprache: Sprache,
   eigeneId: string | null = null,
 ): NamensFehler | null {

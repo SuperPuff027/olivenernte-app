@@ -1,4 +1,4 @@
-import type { Baum, Grundstueck, SaisonStatus, Sorte } from '../model/typen';
+import type { Baum, Grundstueck, SaisonStatus, Sektor, Sorte } from '../model/typen';
 import { APP_MITGLIED } from './importGeojson';
 
 // Export aller aktiven Daten als GeoJSON-FeatureCollection. Lesbar für GIS-Programme
@@ -10,6 +10,7 @@ export const EXPORT_FORMAT = 1;
 
 export interface ExportDaten {
   grundstuecke: readonly Grundstueck[];
+  sektoren: readonly Sektor[];
   baeume: readonly Baum[];
   sorten: readonly Sorte[];
   saisonStatus: readonly SaisonStatus[];
@@ -30,6 +31,14 @@ export function erstelleExport(daten: ExportDaten, jetzt: Date, aktuellesJahr: n
       type: 'Feature' as const,
       properties: { typ: 'grundstueck', id: g.id, name: g.name, aktualisiert_am: g.aktualisiert_am },
       geometry: g.polygon,
+    }));
+
+  const sektoren = daten.sektoren
+    .filter((s) => !s.geloescht)
+    .map((s) => ({
+      type: 'Feature' as const,
+      properties: { typ: 'sektor', id: s.id, name: s.name, aktualisiert_am: s.aktualisiert_am },
+      geometry: s.polygon,
     }));
 
   const baeume = daten.baeume
@@ -78,7 +87,7 @@ export function erstelleExport(daten: ExportDaten, jetzt: Date, aktuellesJahr: n
       exportiert_am: jetzt.toISOString(),
       sorten: sorten.map((s) => ({ id: s.id, name: s.name, ringfarbe: s.ringfarbe, aktualisiert_am: s.aktualisiert_am })),
     },
-    features: [...grundstuecke, ...baeume],
+    features: [...grundstuecke, ...sektoren, ...baeume],
   };
 }
 

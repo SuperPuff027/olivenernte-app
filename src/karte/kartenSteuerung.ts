@@ -4,10 +4,11 @@ import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&ur
 import { pruefeAnsicht, type Ansicht } from '../logic/ansicht';
 import type { Bereich } from '../logic/bereich';
 import type { BaumPunkte } from '../logic/farben';
-import type { GeoJsonPolygon, Position } from '../model/typen';
-import { baumAnPunkt, legeBaumEbeneAn, markiereBaumAuswahl, setzeBaumDaten, versteckeBaum } from './baumEbene';
+import type { GeoJsonPolygon, Position, Sektor } from '../model/typen';
+import { baumAnPunkt, legeBaumEbeneAn, markiereBaumAuswahl, setzeBaumDaten, versteckeBaum, zeigeBaumEbenen } from './baumEbene';
 import { starteBereichZeichnen } from './bereichZeichnen';
 import { legeGrundstueckEbeneAn, setzeGrundstueckDaten, zeigeGrundstueckEbene } from './grundstueckEbene';
+import { legeSektorEbeneAn, setzeSektorDaten } from './sektorEbene';
 import { AKTIVE_BESCHRIFTUNG, AKTIVE_KARTENQUELLE, type Kartenquelle } from './quelle';
 
 // MapLibre lädt seinen Worker als eigene Datei; Vite bündelt sie und liefert die URL.
@@ -29,6 +30,11 @@ const RAND_PX = 40;
 const BAUM_ZOOM = 17.5;
 /** Anteil der Kartenhöhe, den das Baum-Panel höchstens verdeckt (siehe .panel max-height) */
 const PANEL_ANTEIL = 0.62;
+/** Höhe der Knöpfe am oberen Rand samt Anzeige des gewählten Sektors */
+const OBERE_LEISTE_PX = 146;
+/** Anleitung oben sowie Knöpfe und Namensnennung unten beim Zeichnen einer Grenze */
+const ZEICHNEN_OBEN_PX = 205;
+const ZEICHNEN_UNTEN_PX = 275;
 /** Klick direkt nach einer gezeichneten Linie (Ende nahe am Anfang) nicht als Tipp werten */
 const TIPP_SPERRE_MS = 300;
 
@@ -38,12 +44,16 @@ export interface KartenSteuerung {
   hatteGespeicherteAnsicht: boolean;
   /** Zeigt und verfolgt die eigene Position (inkl. Genauigkeitskreis). */
   zeigeStandort(): void;
-  zeigeBereich(bereich: Bereich, animiert?: boolean): void;
+  /** neben: Bedienelemente, die dabei nichts verdecken sollen (unteres Panel oder die Leisten beim Zeichnen) */
+  zeigeBereich(bereich: Bereich, animiert?: boolean, neben?: 'panel' | 'zeichnen'): void;
   /** Führt fn aus, sobald die Karte (einmalig) geladen ist; danach sofort. */
   beiGeladen(fn: () => void): void;
   setzeGrundstueck(polygon: GeoJsonPolygon | null): void;
   zeigeGrundstueck(sichtbar: boolean): void;
+  /** Zeichnet die Grenzen dieser Sektoren. */
+  setzeSektoren(sektoren: readonly Sektor[]): void;
   setzeBaeume(punkte: BaumPunkte): void;
+  zeigeBaeume(sichtbar: boolean): void;
   /** Meldet jeden Tipp auf die Karte; Doppeltipp-Zoom ist solange aus. Rückgabe beendet den Modus. */
   starteTippModus(beiTipp: (punkt: Position) => void): () => void;
   /** Freihändig Bereiche zeichnen; meldet jede fertige Linie. Rückgabe beendet den Modus. */
@@ -157,6 +167,7 @@ export function erstelleKarte(
   const beiGeladen = (fn: () => void) => (geladen ? fn() : wartende.push(fn));
   karte.once('load', () => {
     legeGrundstueckEbeneAn(karte);
+    legeSektorEbeneAn(karte);
     legeBaumEbeneAn(karte);
     geladen = true;
     for (const fn of wartende.splice(0)) fn();
@@ -175,14 +186,24 @@ export function erstelleKarte(
     karte,
     hatteGespeicherteAnsicht: gespeichert !== null,
     zeigeStandort: () => beiGeladen(() => standort.trigger()),
-    zeigeBereich: (bereich, animiert = true) => {
+    zeigeBereich: (bereich, animiert = true, neben) => {
       // Aus weiter Entfernung (z. B. Weltansicht) springen statt sekundenlang zu fliegen.
       const nah = karte.getZoom() >= ANIMATION_AB_ZOOM;
-      karte.fitBounds(bereich, { padding: 40, maxZoom: BEREICH_MAX_ZOOM, animate: animiert && nah });
+      const padding = { top: 40, bottom: 40, left: 40, right: 40 };
+      if (neben === 'panel') {
+        padding.top = OBERE_LEISTE_PX;
+        padding.bottom = karte.getContainer().clientHeight * PANEL_ANTEIL + 20;
+      } else if (neben === 'zeichnen') {
+        padding.top = ZEICHNEN_OBEN_PX;
+        padding.bottom = ZEICHNEN_UNTEN_PX;
+      }
+      karte.fitBounds(bereich, { padding, maxZoom: BEREICH_MAX_ZOOM, animate: animiert && nah });
     },
     beiGeladen,
     setzeGrundstueck: (polygon) => beiGeladen(() => setzeGrundstueckDaten(karte, polygon)),
     zeigeGrundstueck: (sichtbar) => beiGeladen(() => zeigeGrundstueckEbene(karte, sichtbar)),
+    setzeSektoren: (sektoren) => beiGeladen(() => setzeSektorDaten(karte, sektoren)),
+    zeigeBaeume: (sichtbar) => beiGeladen(() => zeigeBaumEbenen(karte, sichtbar)),
     setzeBaeume: (punkte) => beiGeladen(() => setzeBaumDaten(karte, punkte)),
     starteTippModus: (beiTipp) => {
       // Sonst würde ein Doppeltipp zwei Tipps melden und zusätzlich zoomen.

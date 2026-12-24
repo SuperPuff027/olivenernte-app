@@ -26,6 +26,12 @@ export interface Grundstueck extends MitId {
   polygon: GeoJsonPolygon;
 }
 
+/** Vom Nutzer eingezeichneter Teil des Grundstücks. Welche Bäume dazugehören, ergibt sich aus der Lage. */
+export interface Sektor extends MitId {
+  name: string;
+  polygon: GeoJsonPolygon;
+}
+
 export interface Sorte extends MitId {
   name: string;
   /** Hex-Farbe, z. B. "#1e88e5" */
