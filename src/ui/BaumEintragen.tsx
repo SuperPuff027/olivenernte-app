@@ -9,7 +9,8 @@ interface Props {
   steuerung: KartenSteuerung;
   /** Bäume haben sich geändert: Karte neu zeichnen. */
   beiGeaendert: () => void;
-  beiFertig: () => void;
+  /** Fertig, mit den IDs der in diesem Durchgang eingetragenen Bäume */
+  beiFertig: (ids: string[]) => void;
   beiFehler: () => void;
 }
 
@@ -48,6 +49,12 @@ export function BaumEintragen({ steuerung, beiGeaendert, beiFertig, beiFehler }:
     });
   }, [steuerung]);
 
+  // Neue Bäume hervorheben, damit man sieht, welche schon gesetzt sind.
+  useEffect(() => {
+    steuerung.markiereBaeume(eingetragen.map((b) => b.id));
+    return () => steuerung.markiereBaeume([]);
+  }, [steuerung, eingetragen]);
+
   async function rueckgaengig() {
     const letzter = eingetragen[eingetragen.length - 1];
     if (!letzter) return;
@@ -65,8 +72,9 @@ export function BaumEintragen({ steuerung, beiGeaendert, beiFertig, beiFehler }:
   return (
     <>
       <div class="bearbeitung-kopf">
-        <strong>{t('baum.eintragen')}</strong>
-        <span>{t('baum.tippen_anleitung')}</span>
+        <strong>{t('baum.mehrere_eintragen')}</strong>
+        {/* Nach dem ersten Baum ausblenden: mehr freie Karte zum Antippen */}
+        {eingetragen.length === 0 && <span>{t('baum.tippen_anleitung')}</span>}
         <span>{t('baum.eingetragen_anzahl', { n: eingetragen.length })}</span>
         {meldung && (
           <span class={meldung.warnung ? 'bearbeitung-fehler' : undefined} role="status">
@@ -80,7 +88,7 @@ export function BaumEintragen({ steuerung, beiGeaendert, beiFertig, beiFehler }:
           <button type="button" class="knopf" onClick={() => void rueckgaengig()} disabled={eingetragen.length === 0}>
             {t('allgemein.rueckgaengig')}
           </button>
-          <button type="button" class="knopf knopf-primaer" onClick={beiFertig}>
+          <button type="button" class="knopf knopf-primaer" onClick={() => beiFertig(eingetragen.map((b) => b.id))}>
             {t('allgemein.fertig')}
           </button>
         </div>

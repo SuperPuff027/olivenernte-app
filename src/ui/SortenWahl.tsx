@@ -2,9 +2,9 @@ import { useState } from 'preact/hooks';
 import { aendereSorte, legeSorteAn } from '../db/sorten';
 import { useSprache } from '../i18n/kontext';
 import { RING_OHNE_SORTE } from '../logic/farben';
-import { naechsteRingfarbe, pruefeSortenname, type NamensFehler } from '../logic/sorten';
 import type { Sorte } from '../model/typen';
 import { FarbAuswahl } from './FarbAuswahl';
+import { NeueSorte } from './NeueSorte';
 
 interface Props {
   sorteId: string | null;
@@ -22,8 +22,8 @@ const NEUE_SORTE = '__neu__';
 
 /** Sorte eines Baums: aus der Liste wählen, neue Sorte mit Farbe anlegen, Farbe der Sorte ändern. */
 export function SortenWahl({ sorteId, sorten, beiWahl, beiSortenGeaendert, beiFehler }: Props) {
-  const { t, sprache } = useSprache();
-  const [neu, setNeu] = useState<{ name: string; farbe: string; fehler: NamensFehler | null } | null>(null);
+  const { t } = useSprache();
+  const [neu, setNeu] = useState(false);
   const [farbeAendern, setFarbeAendern] = useState(false);
   const sorte = sorteId ? sorten.find((s) => s.id === sorteId) : undefined;
 
@@ -36,14 +36,9 @@ export function SortenWahl({ sorteId, sorten, beiWahl, beiSortenGeaendert, beiFe
     }
   }
 
-  function anlegen(e: Event) {
-    e.preventDefault();
-    if (!neu) return;
-    const fehler = pruefeSortenname(neu.name, sorten, sprache);
-    if (fehler) return setNeu({ ...neu, fehler });
-    const { name, farbe } = neu;
-    setNeu(null);
-    void ausfuehren(async () => {
+  function anlegen(name: string, farbe: string) {
+    setNeu(false);
+    return ausfuehren(async () => {
       const angelegt = await legeSorteAn(name, farbe);
       await beiSortenGeaendert();
       await beiWahl(angelegt.id);
@@ -74,7 +69,7 @@ export function SortenWahl({ sorteId, sorten, beiWahl, beiSortenGeaendert, beiFe
               // Auswahl bleibt beim bisherigen Wert, bis die neue Sorte angelegt ist.
               e.currentTarget.value = sorteId ?? OHNE_SORTE;
               setFarbeAendern(false);
-              setNeu({ name: '', farbe: naechsteRingfarbe(sorten), fehler: null });
+              setNeu(true);
               return;
             }
             setFarbeAendern(false);
@@ -106,27 +101,7 @@ export function SortenWahl({ sorteId, sorten, beiWahl, beiSortenGeaendert, beiFe
       )}
 
       {neu && (
-        <form class="sorte-anlegen" onSubmit={anlegen}>
-          <input
-            class="eingabe"
-            value={neu.name}
-            placeholder={t('sorten.neu_platzhalter')}
-            aria-label={t('sorten.neu_platzhalter')}
-            autoFocus
-            onInput={(e) => setNeu({ ...neu, name: e.currentTarget.value, fehler: null })}
-          />
-          {neu.fehler && <span class="text-fehler">{t(`sorten.fehler.${neu.fehler}`)}</span>}
-          <span>{t('sorten.farbe')}</span>
-          <FarbAuswahl wert={neu.farbe} beschriftung={t('sorten.farbe')} beiWahl={(farbe) => setNeu({ ...neu, farbe })} />
-          <div class="sorte-umbenennen-knoepfe">
-            <button type="button" class="knopf" onClick={() => setNeu(null)}>
-              {t('allgemein.abbrechen')}
-            </button>
-            <button type="submit" class="knopf knopf-primaer">
-              {t('sorten.anlegen')}
-            </button>
-          </div>
-        </form>
+        <NeueSorte sorten={sorten} beiAnlegen={(name, farbe) => void anlegen(name, farbe)} beiAbbrechen={() => setNeu(false)} />
       )}
     </div>
   );

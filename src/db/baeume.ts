@@ -81,6 +81,19 @@ export async function aendereBaum(id: string, aenderung: BaumAenderung, sprache:
   });
 }
 
+/** Setzt die Sorte mehrerer Bäume (null = ohne Sorte) in einer Transaktion; gibt die Anzahl geänderter zurück. */
+export async function setzeSorteFuerBaeume(ids: readonly string[], sorte_id: string | null): Promise<number> {
+  return db.transaction('rw', db.baeume, async () => {
+    const jetzt = new Date();
+    const gewaehlt = new Set(ids);
+    const neu = (await ladeAktive(db.baeume))
+      .filter((b) => gewaehlt.has(b.id) && b.sorte_id !== sorte_id)
+      .map((b) => geaendert({ ...b, sorte_id }, jetzt));
+    await db.baeume.bulkPut(neu);
+    return neu.length;
+  });
+}
+
 /** Ein aktiver Baum oder null. */
 export async function ladeBaum(id: string): Promise<Baum | null> {
   const baum = await db.baeume.get(id);

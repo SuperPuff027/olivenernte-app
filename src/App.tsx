@@ -479,8 +479,10 @@ export function App() {
         <MehrfachAuswahl
           steuerung={steuerung.current}
           auswahl={mehrfachBaeume}
+          sorten={sorten}
           saison={gezeigteSaison}
-          beiGeaendert={() => {
+          beiSorteGesetzt={neuLaden}
+          beiStatusGesetzt={() => {
             setMehrfach(new Set());
             neuLaden();
           }}
@@ -552,7 +554,11 @@ export function App() {
         <BaumEintragen
           steuerung={steuerung.current}
           beiGeaendert={neuLaden}
-          beiFertig={() => setBaumEintragen(false)}
+          beiFertig={(ids) => {
+            setBaumEintragen(false);
+            // Gleich ausgewählt lassen, damit Sorte und Status für alle auf einmal gesetzt werden können.
+            if (ids.length > 0) setMehrfach(new Set(ids));
+          }}
           beiFehler={() => fehler('baum.fehler.speichern')}
         />
       )}

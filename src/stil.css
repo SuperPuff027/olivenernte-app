@@ -1188,6 +1188,13 @@ body,
   filter: invert(1);
 }
 
+.sorte-zeile {
+  justify-content: flex-start;
+  gap: 16px;
+  text-align: left;
+  box-shadow: none;
+}
+
 @keyframes hochfahren {
   from {
     transform: translateY(24px);

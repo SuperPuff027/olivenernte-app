@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { alsPolygon } from '../logic/polygon';
-import { aendereBaum, ladeBaum, legeBaumAn, loescheBaeume, loescheBaum, verschiebeBaum } from './baeume';
+import { aendereBaum, ladeBaum, legeBaumAn, loescheBaeume, loescheBaum, setzeSorteFuerBaeume, verschiebeBaum } from './baeume';
 import { db } from './datenbank';
 import { speichereGrundstueck } from './grundstueck';
 import { ladeAktive } from './repo';
@@ -116,5 +116,22 @@ describe('loescheBaeume', () => {
     await loescheBaum(b[0]!.id);
     expect(await loescheBaeume([b[0]!.id, 'gibt-es-nicht'], true)).toEqual({ geloescht: 0, umnummeriert: 0 });
     expect(await nummern(b)).toEqual([null, 'B-2', 'B-3', 'B-4', 'B-5']);
+  });
+});
+
+describe('setzeSorteFuerBaeume', () => {
+  it('ändert nur ausgewählte, aktive Bäume mit anderer Sorte', async () => {
+    const a = (await legeBaumAn([10.001, 20])).baum;
+    const b = (await legeBaumAn([10.002, 20])).baum;
+    const c = (await legeBaumAn([10.003, 20])).baum;
+    const weg = (await legeBaumAn([10.004, 20])).baum;
+    await loescheBaum(weg.id);
+    await aendereBaum(b.id, { sorte_id: 's1' }, 'de');
+    expect(await setzeSorteFuerBaeume([a.id, b.id, weg.id], 's1')).toBe(1);
+    expect((await ladeBaum(a.id))?.sorte_id).toBe('s1');
+    expect((await ladeBaum(c.id))?.sorte_id).toBeNull();
+    expect((await db.baeume.get(weg.id))?.sorte_id).toBeNull();
+    expect(await setzeSorteFuerBaeume([a.id, b.id], null)).toBe(2);
+    expect((await ladeBaum(b.id))?.sorte_id).toBeNull();
   });
 });

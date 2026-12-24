@@ -3,24 +3,39 @@ import { setzeStatusFuerBaeume } from '../db/repo';
 import { useSprache } from '../i18n/kontext';
 import type { KartenSteuerung } from '../karte/kartenSteuerung';
 import { formatiereZahl } from '../logic/format';
-import { ERNTE_STATUS, type Baum, type ErnteStatus } from '../model/typen';
+import { ERNTE_STATUS, type Baum, type ErnteStatus, type Sorte } from '../model/typen';
+import { SorteFuerMehrere } from './SorteFuerMehrere';
 
 interface Props {
   steuerung: KartenSteuerung;
   auswahl: readonly Baum[];
+  sorten: readonly Sorte[];
   saison: number;
   /** Status gespeichert: Karte neu zeichnen und Auswahl leeren. */
-  beiGeaendert: () => void;
+  beiStatusGesetzt: () => void;
+  /** Sorte gespeichert: Karte neu zeichnen; die Auswahl bleibt, um z. B. noch den Status zu setzen. */
+  beiSorteGesetzt: () => void;
   beiLoeschen: () => void;
   beiFertig: () => void;
   beiFehler: () => void;
 }
 
 /** Modus „Mehrere auswählen“: Bäume antippen, dann gemeinsam markieren oder löschen. */
-export function MehrfachAuswahl({ steuerung, auswahl, saison, beiGeaendert, beiLoeschen, beiFertig, beiFehler }: Props) {
+export function MehrfachAuswahl({
+  steuerung,
+  auswahl,
+  sorten,
+  saison,
+  beiStatusGesetzt,
+  beiSorteGesetzt,
+  beiLoeschen,
+  beiFertig,
+  beiFehler,
+}: Props) {
   const { t, sprache } = useSprache();
   const [meldung, setMeldung] = useState<string | null>(null);
   const [laeuft, setLaeuft] = useState(false);
+  const [sorteOffen, setSorteOffen] = useState(false);
   const leer = auswahl.length === 0;
 
   // Zwei Bäume schnell nacheinander antippen soll nicht zoomen.
@@ -32,14 +47,14 @@ export function MehrfachAuswahl({ steuerung, auswahl, saison, beiGeaendert, beiL
   // Die Meldung gehört zur vorigen Auswahl.
   useEffect(() => {
     if (!leer) setMeldung(null);
-  }, [leer]);
+  }, [auswahl.length]);
 
   async function setzeStatus(status: ErnteStatus) {
     setLaeuft(true);
     try {
       await setzeStatusFuerBaeume(auswahl.map((b) => b.id), saison, status);
       setMeldung(t('mehrfach.gesetzt', { n: formatiereZahl(auswahl.length, sprache), status: t(`status.${status}`) }));
-      beiGeaendert();
+      beiStatusGesetzt();
     } catch (e) {
       console.error(e);
       beiFehler();
@@ -72,11 +87,27 @@ export function MehrfachAuswahl({ steuerung, auswahl, saison, beiGeaendert, beiL
           <button type="button" class="knopf knopf-gefahr" disabled={leer || laeuft} onClick={beiLoeschen}>
             {t('allgemein.loeschen')}
           </button>
+          <button type="button" class="knopf" disabled={leer || laeuft} onClick={() => setSorteOffen(true)}>
+            {t('baum.sorte')}
+          </button>
           <button type="button" class="knopf knopf-primaer" onClick={beiFertig}>
             {t('allgemein.fertig')}
           </button>
         </div>
       </div>
+      {sorteOffen && !leer && (
+        <SorteFuerMehrere
+          auswahl={auswahl}
+          sorten={sorten}
+          beiGesetzt={(sorte) => {
+            setSorteOffen(false);
+            setMeldung(t('mehrfach.sorte_gesetzt', { n: formatiereZahl(auswahl.length, sprache), sorte }));
+            beiSorteGesetzt();
+          }}
+          beiSchliessen={() => setSorteOffen(false)}
+          beiFehler={beiFehler}
+        />
+      )}
     </>
   );
 }
