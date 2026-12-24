@@ -6,6 +6,7 @@ import type { FilterMerkmale } from '../logic/filter';
 import { formatiereMeter } from '../logic/format';
 import type { Punkt, Treffer } from '../logic/naechste';
 import type { Baum, Sorte } from '../model/typen';
+import { BaumSymbol } from './BaumSymbol';
 import { Blatt } from './Blatt';
 import { standortFehlerText } from './texte';
 
@@ -87,14 +88,17 @@ export function NaechsteBaeume({ filterText, sorten, merkmale, suche, beiWahl, b
                 return (
                   <li key={baum.id}>
                     <button type="button" class="statistik-zeile" onClick={() => beiWahl(baum)}>
-                      <span
-                        class="baum-symbol"
-                        style={{ background: innenfarbe(merkmale(baum).status), borderColor: sorte?.ringfarbe ?? RING_OHNE_SORTE }}
-                        aria-hidden="true"
+                      <BaumSymbol
+                        jungbaum={merkmale(baum).jungbaum}
+                        innen={innenfarbe(merkmale(baum).status)}
+                        ring={sorte?.ringfarbe ?? RING_OHNE_SORTE}
                       />
                       <span class="statistik-name">
                         {baum.nummer}
-                        <small>{sorte?.name ?? t('sorten.ohne_sorte')}</small>
+                        <small>
+                          {sorte?.name ?? t('sorten.ohne_sorte')}
+                          {merkmale(baum).jungbaum && ` · ${t('alter.jungbaum')}`}
+                        </small>
                       </span>
                       <strong>
                         {formatiereMeter(Math.round(abstandM), sprache)} {t(`richtung.${richtung}`)}

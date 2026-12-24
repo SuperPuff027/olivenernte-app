@@ -30,6 +30,10 @@ describe('zaehleBaeume', () => {
         { status: 'bereit', anzahl: 0 },
         { status: 'geerntet', anzahl: 0 },
       ],
+      proAlter: [
+        { jungbaum: false, anzahl: 0, ertragKg: 0 },
+        { jungbaum: true, anzahl: 0, ertragKg: 0 },
+      ],
       ertrag: { kg: 0, geerntet: 0, ohneMenge: 0 },
     });
   });
@@ -90,6 +94,19 @@ describe('zaehleBaeume pro Status', () => {
       { status: 'geerntet', anzahl: 1 },
     ]);
     expect(s.proStatus.reduce((summe, z) => summe + z.anzahl, 0)).toBe(s.gesamt);
+  });
+});
+
+describe('zaehleBaeume Baumalter', () => {
+  it('zählt Jungbäume und ausgewachsene Bäume mit ihrem Ertrag', () => {
+    const baeume = [baum('1', null), { ...baum('2', null), jungbaum: true }, { ...baum('3', null), jungbaum: true }];
+    const ernte = (baum_id: string, ertrag_kg: number): SaisonStatus => ({
+      baum_id, jahr: 2026, status: 'geerntet', fuellstand: null, ertrag_kg, erntedatum: null, ...basis,
+    });
+    expect(zaehleBaeume(baeume, [], 'de', [ernte('1', 30), ernte('2', 1.5)]).proAlter).toEqual([
+      { jungbaum: false, anzahl: 1, ertragKg: 30 },
+      { jungbaum: true, anzahl: 2, ertragKg: 1.5 },
+    ]);
   });
 });
 

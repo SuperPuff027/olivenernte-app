@@ -20,10 +20,11 @@ export function standortFehlerText(code: number): Schluessel {
 
 /** Kurzbeschreibung eines aktiven Filters, z. B. „Memecik · Bereit · Füllstand 3–5“. */
 export function filterBeschreibung(filter: BaumFilter, sorteName: string | null, t: Uebersetzer): string {
-  const { sorte, status, fuellstand } = filter;
+  const { sorte, status, fuellstand, jungbaum } = filter;
   return [
     sorte ? (sorteName ?? t('sorten.ohne_sorte')) : null,
     status ? t(`status.${status}`) : null,
+    jungbaum === null ? null : t(jungbaum ? 'alter.jungbaeume' : 'alter.ausgewachsene'),
     fuellstand === null
       ? null
       : fuellstand.von === fuellstand.bis

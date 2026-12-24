@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { verschiebeBaum } from '../db/baeume';
 import { useSprache } from '../i18n/kontext';
 import type { KartenSteuerung } from '../karte/kartenSteuerung';
-import type { NeuerBaum } from '../logic/baum';
+import { istJungbaum, type NeuerBaum } from '../logic/baum';
 import type { Baum, Position } from '../model/typen';
 
 interface Props {
@@ -22,7 +22,7 @@ export function BaumVerschieben({ baum, steuerung, beiGespeichert, beiAbbrechen,
 
   useEffect(() => {
     const start: Position = [baum.lon, baum.lat];
-    const beende = steuerung.verschiebeBaum(baum.id, start, setPunkt);
+    const beende = steuerung.verschiebeBaum(baum.id, start, istJungbaum(baum), setPunkt);
     if (panel.current) steuerung.haltePunktSichtbar(start, panel.current.offsetHeight);
     return beende;
   }, [steuerung, baum.id]);

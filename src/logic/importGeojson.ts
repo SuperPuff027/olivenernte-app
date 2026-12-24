@@ -48,6 +48,7 @@ export interface ImportBaum {
   hoehe_m: number | null;
   gps_genauigkeit_m: number | null;
   sorte: string | null;
+  jungbaum: boolean;
   notiz: string;
   aktualisiert_am: string | null;
   saison: ImportSaison[];
@@ -281,6 +282,7 @@ export function leseGeojson(json: unknown): LeseErgebnis {
       hoehe_m: alsZahl(eigenschaften.hoehe_m) ?? position[2] ?? null,
       gps_genauigkeit_m: genauigkeit !== null && genauigkeit >= 0 ? genauigkeit : null,
       sorte: alsText(eigenschaften.sorte),
+      jungbaum: eigenschaften.jungbaum === true,
       notiz: typeof eigenschaften.notiz === 'string' ? eigenschaften.notiz : '',
       aktualisiert_am: alsZeitpunkt(eigenschaften.aktualisiert_am),
       saison: alsSaisonListe(eigenschaften.saison),
@@ -402,6 +404,7 @@ export function planeImport(
       lon: b.lon,
       gps_genauigkeit_m: b.gps_genauigkeit_m,
       hoehe_m: b.hoehe_m,
+      jungbaum: b.jungbaum,
       notiz: b.notiz,
       aktualisiert_am: b.aktualisiert_am ?? zeit,
       geloescht: false,

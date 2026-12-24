@@ -77,12 +77,17 @@ describe('baumPunkte', () => {
       [status('1', 'bereit'), status('2', 'geerntet', true)],
     );
     expect(punkte.features.map((f) => f.properties)).toEqual([
-      { id: '1', nummer: 'B-1', innen: STATUS_FARBEN.bereit, ring: '#1e88e5', deckkraft: 1, groesse: 1 },
-      { id: '2', nummer: 'B-2', innen: STATUS_FARBEN.nicht_bereit, ring: RING_OHNE_SORTE, deckkraft: 1, groesse: 1 },
-      { id: '3', nummer: 'B-3', innen: STATUS_FARBEN.nicht_bereit, ring: RING_OHNE_SORTE, deckkraft: 1, groesse: 1 },
+      { id: '1', nummer: 'B-1', innen: STATUS_FARBEN.bereit, ring: '#1e88e5', jung: false, deckkraft: 1, groesse: 1 },
+      { id: '2', nummer: 'B-2', innen: STATUS_FARBEN.nicht_bereit, ring: RING_OHNE_SORTE, jung: false, deckkraft: 1, groesse: 1 },
+      { id: '3', nummer: 'B-3', innen: STATUS_FARBEN.nicht_bereit, ring: RING_OHNE_SORTE, jung: false, deckkraft: 1, groesse: 1 },
     ]);
     expect(punkte.features[0]?.geometry.coordinates).toEqual([10, 20]);
     expect(punkte.features[0]?.id).toBe('1');
+  });
+
+  it('kennzeichnet Jungbäume (Dreieck auf der Karte)', () => {
+    const punkte = baumPunkte([{ ...baum('1', 'm'), jungbaum: true }, baum('2', 'm')], [], []);
+    expect(punkte.features.map((f) => f.properties.jung)).toEqual([true, false]);
   });
 
   it('lässt gelöschte Bäume weg', () => {
@@ -103,23 +108,23 @@ describe('baumPunkte mit Sortenfilter', () => {
   });
 
   it('gewählte Sorte größer, alle anderen durchsichtig', () => {
-    expect(darstellung({ sorte: { sorteId: 'm' }, status: null, fuellstand: null })).toEqual([`1:${gross}`, `2:${hell}`, `3:${hell}`, `4:${hell}`, `5:${hell}`]);
+    expect(darstellung({ sorte: { sorteId: 'm' }, status: null, fuellstand: null, jungbaum: null })).toEqual([`1:${gross}`, `2:${hell}`, `3:${hell}`, `4:${hell}`, `5:${hell}`]);
   });
 
   it('Filter „ohne Sorte“ trifft auch Bäume mit gelöschter oder unbekannter Sorte', () => {
-    expect(darstellung({ sorte: { sorteId: null }, status: null, fuellstand: null })).toEqual([`1:${hell}`, `2:${hell}`, `3:${gross}`, `4:${gross}`, `5:${gross}`]);
+    expect(darstellung({ sorte: { sorteId: null }, status: null, fuellstand: null, jungbaum: null })).toEqual([`1:${hell}`, `2:${hell}`, `3:${gross}`, `4:${gross}`, `5:${gross}`]);
   });
 
   it('nach Status: ohne Eintrag zählt ein Baum als nicht bereit', () => {
     const st = [status('1', 'bereit'), status('2', 'geerntet')];
-    expect(darstellung({ sorte: null, status: 'bereit', fuellstand: null }, st)).toEqual([`1:${gross}`, `2:${hell}`, `3:${hell}`, `4:${hell}`, `5:${hell}`]);
-    expect(darstellung({ sorte: null, status: 'nicht_bereit', fuellstand: null }, st)).toEqual([`1:${hell}`, `2:${hell}`, `3:${gross}`, `4:${gross}`, `5:${gross}`]);
+    expect(darstellung({ sorte: null, status: 'bereit', fuellstand: null, jungbaum: null }, st)).toEqual([`1:${gross}`, `2:${hell}`, `3:${hell}`, `4:${hell}`, `5:${hell}`]);
+    expect(darstellung({ sorte: null, status: 'nicht_bereit', fuellstand: null, jungbaum: null }, st)).toEqual([`1:${hell}`, `2:${hell}`, `3:${gross}`, `4:${gross}`, `5:${gross}`]);
   });
 
   it('Sorte und Status zusammen: beides muss passen', () => {
     const st = [status('1', 'bereit'), status('2', 'bereit')];
-    expect(darstellung({ sorte: { sorteId: 'm' }, status: 'bereit', fuellstand: null }, st)).toEqual([`1:${gross}`, `2:${hell}`, `3:${hell}`, `4:${hell}`, `5:${hell}`]);
-    expect(darstellung({ sorte: { sorteId: 'a' }, status: 'geerntet', fuellstand: null }, st)).toEqual([`1:${hell}`, `2:${hell}`, `3:${hell}`, `4:${hell}`, `5:${hell}`]);
+    expect(darstellung({ sorte: { sorteId: 'm' }, status: 'bereit', fuellstand: null, jungbaum: null }, st)).toEqual([`1:${gross}`, `2:${hell}`, `3:${hell}`, `4:${hell}`, `5:${hell}`]);
+    expect(darstellung({ sorte: { sorteId: 'a' }, status: 'geerntet', fuellstand: null, jungbaum: null }, st)).toEqual([`1:${hell}`, `2:${hell}`, `3:${hell}`, `4:${hell}`, `5:${hell}`]);
   });
 
   it('60 % durchsichtig, 10 % größer', () => {

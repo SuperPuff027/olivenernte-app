@@ -3,7 +3,9 @@ import { legeBaumAn, loescheBaum } from '../db/baeume';
 import type { Schluessel } from '../i18n';
 import { useSprache } from '../i18n/kontext';
 import type { KartenSteuerung } from '../karte/kartenSteuerung';
+import { istJungbaum } from '../logic/baum';
 import type { Baum } from '../model/typen';
+import { BaumSymbol } from './BaumSymbol';
 
 interface Props {
   steuerung: KartenSteuerung;
@@ -26,13 +28,18 @@ export function BaumEintragen({ steuerung, beiGeaendert, beiFertig, beiFehler }:
   const [eingetragen, setEingetragen] = useState<Baum[]>([]);
   const [meldung, setMeldung] = useState<Meldung | null>(null);
 
-  // Rückrufe über Ref, weil der Tippmodus sie nur einmal bekommt.
+  /** Neue Bäume als Jungbaum anlegen; lässt sich zwischendurch umschalten. */
+  const [jungbaum, setJungbaum] = useState(false);
+
+  // Rückrufe und Schalter über Ref, weil der Tippmodus sie nur einmal bekommt.
   const rueckrufe = useRef({ beiGeaendert, beiFehler });
   rueckrufe.current = { beiGeaendert, beiFehler };
+  const jungbaumRef = useRef(jungbaum);
+  jungbaumRef.current = jungbaum;
 
   useEffect(() => {
     return steuerung.starteTippModus((punkt) => {
-      legeBaumAn(punkt)
+      legeBaumAn(punkt, null, jungbaumRef.current)
         .then(({ baum, ausserhalb }) => {
           setEingetragen((alt) => [...alt, baum]);
           setMeldung({
@@ -71,16 +78,31 @@ export function BaumEintragen({ steuerung, beiGeaendert, beiFertig, beiFehler }:
 
   return (
     <>
-      <div class="bearbeitung-kopf">
-        <strong>{t('baum.mehrere_eintragen')}</strong>
-        {/* Nach dem ersten Baum ausblenden: mehr freie Karte zum Antippen */}
-        {eingetragen.length === 0 && <span>{t('baum.tippen_anleitung')}</span>}
-        <span>{t('baum.eingetragen_anzahl', { n: eingetragen.length })}</span>
-        {meldung && (
-          <span class={meldung.warnung ? 'bearbeitung-fehler' : undefined} role="status">
-            {t(meldung.schluessel, { nummer: meldung.nummer })}
+      <div class="bearbeitung-kopf mehrfach-kopf">
+        <div class="mehrfach-text">
+          <strong>{t('baum.mehrere_eintragen')}</strong>
+          {/* Nach dem ersten Baum ausblenden: mehr freie Karte zum Antippen */}
+          {eingetragen.length === 0 && !jungbaum && <span>{t('baum.tippen_anleitung')}</span>}
+          {jungbaum && <span>{t('alter.eintragen_hilfe')}</span>}
+          <span>
+            {t('baum.eingetragen_anzahl', { n: eingetragen.length })}
+            {eingetragen.some(istJungbaum) && ` · ${t('alter.jungbaeume')}: ${eingetragen.filter(istJungbaum).length}`}
           </span>
-        )}
+          {meldung && (
+            <span class={meldung.warnung ? 'bearbeitung-fehler' : undefined} role="status">
+              {t(meldung.schluessel, { nummer: meldung.nummer })}
+            </span>
+          )}
+        </div>
+        <button
+          type="button"
+          class="knopf wahl-knopf bereich-knopf"
+          aria-pressed={jungbaum}
+          onClick={() => setJungbaum(!jungbaum)}
+        >
+          <BaumSymbol jungbaum />
+          <span>{t('alter.jungbaum')}</span>
+        </button>
       </div>
 
       <div class="bearbeitung-leiste">

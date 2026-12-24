@@ -68,8 +68,8 @@ describe('leseCsvBaeume', () => {
     const d = lies('Nummer;Breite;Länge;Sorte;Notiz\nB-1;20,0012;10,0034;Memecik;alt\nB-2;20,0015;10,0036;;\n');
     expect(d.grundstueck).toBeNull();
     expect(d.baeume).toEqual([
-      { nr: 2, id: null, nummer: 'B-1', lat: 20.0012, lon: 10.0034, hoehe_m: null, gps_genauigkeit_m: null, sorte: 'Memecik', notiz: 'alt', aktualisiert_am: null, saison: [] },
-      { nr: 3, id: null, nummer: 'B-2', lat: 20.0015, lon: 10.0036, hoehe_m: null, gps_genauigkeit_m: null, sorte: null, notiz: '', aktualisiert_am: null, saison: [] },
+      { nr: 2, id: null, nummer: 'B-1', lat: 20.0012, lon: 10.0034, hoehe_m: null, gps_genauigkeit_m: null, sorte: 'Memecik', jungbaum: false, notiz: 'alt', aktualisiert_am: null, saison: [] },
+      { nr: 3, id: null, nummer: 'B-2', lat: 20.0015, lon: 10.0036, hoehe_m: null, gps_genauigkeit_m: null, sorte: null, jungbaum: false, notiz: '', aktualisiert_am: null, saison: [] },
     ]);
   });
 
@@ -106,7 +106,7 @@ describe('leseCsvBaeume', () => {
     const basis = { aktualisiert_am: '2026-01-01T00:00:00.000Z', geloescht: false };
     // Beliebige Testkoordinaten
     const baeume: Baum[] = [
-      { id: 'id-1', nummer: 'B-1', grundstueck_id: null, sorte_id: 'm', lat: 20.0012345, lon: 10.0034567, gps_genauigkeit_m: 2.5, hoehe_m: 55.5, notiz: 'Schnitt; "bald"\nZweite Zeile', ...basis },
+      { id: 'id-1', nummer: 'B-1', grundstueck_id: null, sorte_id: 'm', lat: 20.0012345, lon: 10.0034567, gps_genauigkeit_m: 2.5, hoehe_m: 55.5, jungbaum: true, notiz: 'Schnitt; "bald"\nZweite Zeile', ...basis },
       { id: 'id-2', nummer: 'B-10', grundstueck_id: null, sorte_id: null, lat: -20.5, lon: -10.25, gps_genauigkeit_m: null, hoehe_m: null, notiz: '-5 kg', ...basis },
     ];
     const sorten: Sorte[] = [{ id: 'm', name: 'Ayvalık', ringfarbe: '#1e88e5', ...basis }];
@@ -115,12 +115,12 @@ describe('leseCsvBaeume', () => {
     for (const sprache of ['de', 'en', 'tr'] as const satisfies readonly Sprache[]) {
       it(sprache, () => {
         const kopf = BAUM_SPALTEN.map((s) => texte[sprache][`csv.baum.${s}`].replace('{saison}', '2026'));
-        const zeilen = baumZeilen({ grundstuecke: [], sektoren: [], baeume, sorten, saisonStatus: [] }, 2026, (s) => s);
+        const zeilen = baumZeilen({ grundstuecke: [], sektoren: [], baeume, sorten, saisonStatus: [] }, 2026, (s) => s, (ja) => texte[sprache][ja ? 'allgemein.ja' : 'allgemein.nein']);
         const gelesen = lies(csvText(kopf, zeilen, sprache));
         expect(gelesen.uebersprungen).toEqual([]);
         expect(gelesen.baeume).toMatchObject([
-          { id: 'id-1', nummer: 'B-1', lat: 20.0012345, lon: 10.0034567, hoehe_m: 55.5, gps_genauigkeit_m: 2.5, sorte: 'Ayvalık', notiz: 'Schnitt; "bald"\nZweite Zeile', aktualisiert_am: null, saison: [] },
-          { id: 'id-2', nummer: 'B-10', lat: -20.5, lon: -10.25, hoehe_m: null, gps_genauigkeit_m: null, sorte: null, notiz: '-5 kg', aktualisiert_am: null, saison: [] },
+          { id: 'id-1', nummer: 'B-1', lat: 20.0012345, lon: 10.0034567, hoehe_m: 55.5, gps_genauigkeit_m: 2.5, sorte: 'Ayvalık', jungbaum: true, notiz: 'Schnitt; "bald"\nZweite Zeile', aktualisiert_am: null, saison: [] },
+          { id: 'id-2', nummer: 'B-10', lat: -20.5, lon: -10.25, hoehe_m: null, gps_genauigkeit_m: null, sorte: null, jungbaum: false, notiz: '-5 kg', aktualisiert_am: null, saison: [] },
         ]);
       });
     }

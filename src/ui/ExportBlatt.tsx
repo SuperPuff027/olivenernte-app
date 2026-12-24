@@ -58,14 +58,15 @@ export function ExportBlatt({ saison, beiSchliessen, beiFehler }: Props) {
         const jetzt = new Date();
         const geojson = JSON.stringify(erstelleExport(daten, jetzt, saison), null, 2);
         const statusText = (s: ErnteStatus) => t(`status.${s}`);
+        const jaNein = (ja: boolean) => t(ja ? 'allgemein.ja' : 'allgemein.nein');
         const baumCsv = csvText(
           BAUM_SPALTEN.map((s) => t(`csv.baum.${s}`, { saison })),
-          baumZeilen(daten, saison, statusText),
+          baumZeilen(daten, saison, statusText, jaNein),
           sprache,
         );
         const ernteCsv = csvText(
           ERNTE_SPALTEN.map((s) => t(`csv.ernte.${s}`)),
-          ernteZeilen(daten, statusText),
+          ernteZeilen(daten, statusText, jaNein),
           sprache,
         );
         setVorbereitet({

@@ -1,4 +1,4 @@
-import { neuerBaum, verschobenerBaum, type NeuerBaum } from '../logic/baum';
+import { istJungbaum, neuerBaum, verschobenerBaum, type NeuerBaum } from '../logic/baum';
 import { alsGeloescht, geaendert, neueId } from '../logic/datensatz';
 import { normiereNummer, planeNachruecken, pruefeNummer, type NummernFehler } from '../logic/nummern';
 import type { Sprache } from '../logic/sprache';
@@ -11,7 +11,11 @@ import { ladeAktive, loescheWeich } from './repo';
  * Legt einen Baum an der Position an. Nummer und Speichern in einer Transaktion,
  * damit schnelle Tipps hintereinander keine Nummer doppelt vergeben.
  */
-export async function legeBaumAn(punkt: Position, gps_genauigkeit_m: number | null = null): Promise<NeuerBaum> {
+export async function legeBaumAn(
+  punkt: Position,
+  gps_genauigkeit_m: number | null = null,
+  jungbaum = false,
+): Promise<NeuerBaum> {
   return db.transaction('rw', db.baeume, db.grundstuecke, async () => {
     const neu = neuerBaum(
       punkt,
@@ -20,6 +24,7 @@ export async function legeBaumAn(punkt: Position, gps_genauigkeit_m: number | nu
       gps_genauigkeit_m,
       new Date(),
       neueId(),
+      jungbaum,
     );
     await db.baeume.put(neu.baum);
     return neu;
@@ -55,14 +60,14 @@ export async function loescheBaeume(
   });
 }
 
-export type BaumAenderung = Partial<Pick<Baum, 'nummer' | 'sorte_id' | 'notiz'>>;
+export type BaumAenderung = Partial<Pick<Baum, 'nummer' | 'sorte_id' | 'jungbaum' | 'notiz'>>;
 
 export type BaumAenderungsErgebnis =
   | { ok: true; baum: Baum }
   | { ok: false; fehler: NummernFehler | 'nicht_gefunden' };
 
 /**
- * Ändert Nummer, Sorte oder Notiz. Eine neue Nummer wird vereinheitlicht und in derselben
+ * Ändert Nummer, Sorte, Jungbaum oder Notiz. Eine neue Nummer wird vereinheitlicht und in derselben
  * Transaktion gegen alle aktiven Bäume geprüft; ist sie ungültig, wird nichts gespeichert.
  */
 export async function aendereBaum(id: string, aenderung: BaumAenderung, sprache: Sprache): Promise<BaumAenderungsErgebnis> {
@@ -89,6 +94,19 @@ export async function setzeSorteFuerBaeume(ids: readonly string[], sorte_id: str
     const neu = (await ladeAktive(db.baeume))
       .filter((b) => gewaehlt.has(b.id) && b.sorte_id !== sorte_id)
       .map((b) => geaendert({ ...b, sorte_id }, jetzt));
+    await db.baeume.bulkPut(neu);
+    return neu.length;
+  });
+}
+
+/** Markiert mehrere Bäume als Jungbaum (oder hebt es auf) in einer Transaktion; gibt die Anzahl geänderter zurück. */
+export async function setzeJungbaumFuerBaeume(ids: readonly string[], jungbaum: boolean): Promise<number> {
+  return db.transaction('rw', db.baeume, async () => {
+    const jetzt = new Date();
+    const gewaehlt = new Set(ids);
+    const neu = (await ladeAktive(db.baeume))
+      .filter((b) => gewaehlt.has(b.id) && istJungbaum(b) !== jungbaum)
+      .map((b) => geaendert({ ...b, jungbaum }, jetzt));
     await db.baeume.bulkPut(neu);
     return neu.length;
   });

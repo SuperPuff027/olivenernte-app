@@ -7,11 +7,14 @@ import { STANDARD_ZIEL_GPS_GENAUIGKEIT_M } from '../logic/datensatz';
 import { formatiereMeter } from '../logic/format';
 import { MIN_FIXES, mittele, zielErreicht, type GpsFix } from '../logic/gpsMittel';
 import type { Position } from '../model/typen';
+import { BaumSymbol } from './BaumSymbol';
 
 interface Props {
   steuerung: KartenSteuerung;
-  beiUebernehmen: (punkt: Position, genauigkeit_m: number) => void;
+  beiUebernehmen: (punkt: Position, genauigkeit_m: number, jungbaum: boolean) => void;
   beiAbbrechen: () => void;
+  /** Schalter „Als Jungbaum eintragen“ zeigen (nicht bei Eckpunkten) */
+  mitJungbaum?: boolean;
   titel?: Schluessel;
   anleitung?: Schluessel;
 }
@@ -32,12 +35,14 @@ export function GpsMessung({
   steuerung,
   beiUebernehmen,
   beiAbbrechen,
+  mitJungbaum = false,
   titel = 'gps.titel',
   anleitung = 'gps.anleitung',
 }: Props) {
   const { t, sprache } = useSprache();
   const [ziel, setZiel] = useState(STANDARD_ZIEL_GPS_GENAUIGKEIT_M);
   const [fixes, setFixes] = useState<GpsFix[]>([]);
+  const [jungbaum, setJungbaum] = useState(false);
   const [fehler, setFehler] = useState<Schluessel | null>(null);
   const [ende, setEnde] = useState<number | null>(null);
   const beendet = ende !== null;
@@ -133,6 +138,17 @@ export function GpsMessung({
           </p>
         )}
         {fehler && <p class="text-fehler">{t(fehler)}</p>}
+        {mitJungbaum && (
+          <button
+            type="button"
+            class="knopf knopf-breit panel-knopf wahl-knopf alter-knopf"
+            aria-pressed={jungbaum}
+            onClick={() => setJungbaum(!jungbaum)}
+          >
+            <BaumSymbol jungbaum />
+            {t('alter.eintragen_gps')}
+          </button>
+        )}
       </div>
       <footer class="blatt-aktionen">
         <button type="button" class="knopf" onClick={beiAbbrechen}>
@@ -145,7 +161,7 @@ export function GpsMessung({
           onClick={() => {
             if (!punkt || mittel.genauigkeit_m === null) return;
             stoppe();
-            beiUebernehmen([punkt.lon, punkt.lat], mittel.genauigkeit_m);
+            beiUebernehmen([punkt.lon, punkt.lat], mittel.genauigkeit_m, jungbaum);
           }}
         >
           {t('gps.uebernehmen')}

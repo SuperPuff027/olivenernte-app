@@ -7,6 +7,7 @@ import {
   istFilterAktiv,
   KEIN_FILTER,
   setzeFuellstand,
+  umschalteJungbaum,
   umschalteSorte,
   umschalteStatus,
   vorschlagFuellstand,
@@ -14,6 +15,7 @@ import {
 } from '../logic/filter';
 import { formatiereKg, formatiereZahl } from '../logic/format';
 import type { BaumStatistik } from '../logic/statistik';
+import { BaumSymbol } from './BaumSymbol';
 import { Blatt } from './Blatt';
 import { Stufenwahl } from './Stufenwahl';
 
@@ -134,6 +136,27 @@ export function Uebersicht({
             </li>
           );
         })}
+      </ul>
+
+      <h3>{t('statistik.pro_alter')}</h3>
+      <ul class="statistik-liste">
+        {statistik.proAlter.map(({ jungbaum, anzahl, ertragKg }) => (
+          <li key={String(jungbaum)}>
+            <button
+              type="button"
+              class="statistik-zeile"
+              aria-pressed={filter.jungbaum === jungbaum}
+              onClick={() => beiFilter(umschalteJungbaum(filter, jungbaum), true)}
+            >
+              <BaumSymbol jungbaum={jungbaum} />
+              <span class="statistik-name">
+                {t(jungbaum ? 'alter.jungbaeume' : 'alter.ausgewachsene')}
+                {ertragKg > 0 && <small>{formatiereKg(ertragKg, sprache)}</small>}
+              </span>
+              <strong>{formatiereZahl(anzahl, sprache)}</strong>
+            </button>
+          </li>
+        ))}
       </ul>
 
       {statistik.proSorte.length > 0 && (

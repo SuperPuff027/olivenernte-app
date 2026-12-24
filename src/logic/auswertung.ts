@@ -1,4 +1,5 @@
 import type { Baum, SaisonStatus, Sektor, Sorte } from '../model/typen';
+import { istJungbaum } from './baum';
 import type { Sprache } from './sprache';
 import { sortiereSektoren } from './sektoren';
 import { sortiereSorten } from './sorten';
@@ -112,6 +113,29 @@ export function ertragProSektorUndJahr(
   const ohne = proSektor.get(null);
   if (ohne) zeilen.push({ sektor: null, proJahr: gerundet(ohne) });
   return zeilen;
+}
+
+/** Welche Bäume die Auswertung zählt: alle, ohne Jungbäume oder nur Jungbäume */
+export const ALTER_AUSWAHL = ['alle', 'ausgewachsen', 'jung'] as const;
+export type AlterAuswahl = (typeof ALTER_AUSWAHL)[number];
+
+/** Es gilt die heutige Markierung als Jungbaum, auch für frühere Jahre. */
+export function erntenNachAlter(alleErnten: readonly Ernte[], auswahl: AlterAuswahl): Ernte[] {
+  return alleErnten.filter((e) => auswahl === 'alle' || istJungbaum(e.baum) === (auswahl === 'jung'));
+}
+
+export interface AlterZeile {
+  jungbaum: boolean;
+  proJahr: Map<number, JahresWert>;
+}
+
+/** Ertrag ausgewachsener Bäume und Jungbäume pro Jahr; nur Zeilen mit Ertrag. */
+export function ertragProAlterUndJahr(alleErnten: readonly Ernte[]): AlterZeile[] {
+  return [false, true].flatMap((jungbaum) => {
+    const proJahr = new Map<number, JahresWert>();
+    for (const e of alleErnten) if (istJungbaum(e.baum) === jungbaum) addiere(proJahr, e.jahr, e.kg);
+    return proJahr.size > 0 ? [{ jungbaum, proJahr: gerundet(proJahr) }] : [];
+  });
 }
 
 export interface BaumErtrag {

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { setzeJungbaumFuerBaeume } from '../db/baeume';
 import { setzeStatusFuerBaeume } from '../db/repo';
 import { useSprache } from '../i18n/kontext';
 import type { KartenSteuerung } from '../karte/kartenSteuerung';
+import { istJungbaum } from '../logic/baum';
 import { baeumeImBereich } from '../logic/bereichAuswahl';
 import { formatiereZahl } from '../logic/format';
 import { ERNTE_STATUS, type Baum, type ErnteStatus, type Position, type Sorte } from '../model/typen';
@@ -20,6 +22,8 @@ interface Props {
   beiStatusGesetzt: () => void;
   /** Sorte gespeichert: Karte neu zeichnen; die Auswahl bleibt, um z. B. noch den Status zu setzen. */
   beiSorteGesetzt: () => void;
+  /** Jungbaum gesetzt oder aufgehoben: Karte neu zeichnen; die Auswahl bleibt. */
+  beiJungbaumGesetzt: () => void;
   beiLoeschen: () => void;
   beiFertig: () => void;
   beiFehler: () => void;
@@ -35,6 +39,7 @@ export function MehrfachAuswahl({
   beiHinzufuegen,
   beiStatusGesetzt,
   beiSorteGesetzt,
+  beiJungbaumGesetzt,
   beiLoeschen,
   beiFertig,
   beiFehler,
@@ -45,6 +50,7 @@ export function MehrfachAuswahl({
   const [sorteOffen, setSorteOffen] = useState(false);
   const [zeichnen, setZeichnen] = useState(false);
   const leer = auswahl.length === 0;
+  const alleJung = !leer && auswahl.every(istJungbaum);
 
   // Zwei Bäume schnell nacheinander antippen soll nicht zoomen.
   useEffect(() => {
@@ -78,6 +84,23 @@ export function MehrfachAuswahl({
       await setzeStatusFuerBaeume(auswahl.map((b) => b.id), saison, status);
       setMeldung(t('mehrfach.gesetzt', { n: formatiereZahl(auswahl.length, sprache), status: t(`status.${status}`) }));
       beiStatusGesetzt();
+    } catch (e) {
+      console.error(e);
+      beiFehler();
+    } finally {
+      setLaeuft(false);
+    }
+  }
+
+  /** Alle schon Jungbäume: aufheben, sonst alle als Jungbaum markieren. */
+  async function schalteJungbaum() {
+    setLaeuft(true);
+    try {
+      await setzeJungbaumFuerBaeume(auswahl.map((b) => b.id), !alleJung);
+      setMeldung(
+        t(alleJung ? 'mehrfach.ausgewachsen_gesetzt' : 'mehrfach.jung_gesetzt', { n: formatiereZahl(auswahl.length, sprache) }),
+      );
+      beiJungbaumGesetzt();
     } catch (e) {
       console.error(e);
       beiFehler();
@@ -126,14 +149,32 @@ export function MehrfachAuswahl({
             </button>
           ))}
         </div>
-        <div class="bearbeitung-zeile">
-          <button type="button" class="knopf knopf-gefahr" disabled={leer || laeuft} onClick={beiLoeschen}>
-            {t('allgemein.loeschen')}
+        <div class="bearbeitung-zeile auswahl-reihe">
+          <button
+            type="button"
+            class="knopf knopf-gefahr knopf-nur-symbol"
+            disabled={leer || laeuft}
+            onClick={beiLoeschen}
+            aria-label={t('allgemein.loeschen')}
+            title={t('allgemein.loeschen')}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true" class="knopf-symbol" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+              <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />
+            </svg>
           </button>
-          <button type="button" class="knopf" disabled={leer || laeuft} onClick={() => setSorteOffen(true)}>
+          <button type="button" class="knopf knopf-schmal" disabled={leer || laeuft} onClick={() => setSorteOffen(true)}>
             {t('baum.sorte')}
           </button>
-          <button type="button" class="knopf knopf-primaer" onClick={beiFertig}>
+          <button
+            type="button"
+            class="knopf knopf-schmal jungbaum-knopf"
+            aria-pressed={alleJung}
+            disabled={leer || laeuft}
+            onClick={() => void schalteJungbaum()}
+          >
+            {t('alter.jungbaum')}
+          </button>
+          <button type="button" class="knopf knopf-primaer knopf-schmal" onClick={beiFertig}>
             {t('allgemein.fertig')}
           </button>
         </div>

@@ -3,6 +3,7 @@ import { innenfarbe, RING_OHNE_SORTE } from '../logic/farben';
 import { formatiereKg, formatiereZahl } from '../logic/format';
 import type { SektorWerte } from '../logic/sektoren';
 import type { Sektor } from '../model/typen';
+import { BaumSymbol } from './BaumSymbol';
 
 interface Props {
   sektor: Sektor;
@@ -75,6 +76,21 @@ export function SektorPanel({ sektor, werte, saison, beiUmbenennen, beiGrenze, b
 
         {werte.gesamt > 0 && (
           <>
+            <h3>{t('statistik.pro_alter')}</h3>
+            <ul class="statistik-liste">
+              {werte.proAlter.map(({ jungbaum, anzahl, ertragKg }) => (
+                <li key={String(jungbaum)} class="sektor-zeile">
+                  <BaumSymbol jungbaum={jungbaum} />
+                  <span class="statistik-name">
+                    {t(jungbaum ? 'alter.jungbaeume' : 'alter.ausgewachsene')}
+                    {ertragKg > 0 && <small>{formatiereKg(ertragKg, sprache)}</small>}
+                  </span>
+                  <span>{t('sektoren.prozent', { n: zahl(anteil(anzahl)) })}</span>
+                  <strong>{zahl(anzahl)}</strong>
+                </li>
+              ))}
+            </ul>
+
             <h3>{t('statistik.pro_sorte')}</h3>
             <ul class="statistik-liste">
               {werte.proSorte

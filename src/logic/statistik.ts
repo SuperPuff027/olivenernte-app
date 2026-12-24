@@ -1,4 +1,5 @@
 import { ERNTE_STATUS, type Baum, type ErnteStatus, type SaisonStatus, type Sorte } from '../model/typen';
+import { istJungbaum } from './baum';
 import { STANDARD_STATUS } from './datensatz';
 import type { Sprache } from './sprache';
 import { sortiereSorten } from './sorten';
@@ -16,6 +17,13 @@ export interface StatusZahl {
   anzahl: number;
 }
 
+export interface AlterZahl {
+  jungbaum: boolean;
+  anzahl: number;
+  /** Summe der Erträge geernteter Bäume in kg */
+  ertragKg: number;
+}
+
 export interface ErtragSumme {
   /** Summe aller Mengen geernteter Bäume in kg (auf 0,1 kg gerundet) */
   kg: number;
@@ -31,6 +39,8 @@ export interface BaumStatistik {
   proSorte: SortenZahl[];
   /** Alle drei Erntestatus der Saison in fester Reihenfolge; ohne Eintrag zählt ein Baum als nicht bereit. */
   proStatus: StatusZahl[];
+  /** Ausgewachsene Bäume, dann Jungbäume (auch mit 0) */
+  proAlter: AlterZahl[];
   ertrag: ErtragSumme;
 }
 
@@ -58,6 +68,8 @@ export function zaehleBaeume(
   );
   const proStatusZaehler = new Map<ErnteStatus, number>(ERNTE_STATUS.map((s) => [s, 0]));
   const ertrag: ErtragSumme = { kg: 0, geerntet: 0, ohneMenge: 0 };
+  const ausgewachsen: AlterZahl = { jungbaum: false, anzahl: 0, ertragKg: 0 };
+  const jung: AlterZahl = { jungbaum: true, anzahl: 0, ertragKg: 0 };
   let gesamt = 0;
 
   for (const b of baeume) {
@@ -66,6 +78,8 @@ export function zaehleBaeume(
     const schluessel = b.sorte_id !== null && proSorteZaehler.has(b.sorte_id) ? b.sorte_id : null;
     const sorteZahl = proSorteZaehler.get(schluessel) ?? { anzahl: 0, ertragKg: 0 };
     sorteZahl.anzahl++;
+    const alterZahl = istJungbaum(b) ? jung : ausgewachsen;
+    alterZahl.anzahl++;
 
     const saison = saisonNachBaum.get(b.id);
     const status = saison?.status ?? STANDARD_STATUS;
@@ -77,6 +91,7 @@ export function zaehleBaeume(
       } else {
         ertrag.kg += saison.ertrag_kg;
         sorteZahl.ertragKg += saison.ertrag_kg;
+        alterZahl.ertragKg += saison.ertrag_kg;
       }
     }
     proSorteZaehler.set(schluessel, sorteZahl);
@@ -91,5 +106,6 @@ export function zaehleBaeume(
   const ohne = zahl(null);
   if (ohne.anzahl > 0) proSorte.push({ sorte: null, anzahl: ohne.anzahl, ertragKg: runde(ohne.ertragKg) });
   const proStatus = ERNTE_STATUS.map((status) => ({ status, anzahl: proStatusZaehler.get(status) ?? 0 }));
-  return { gesamt, proSorte, proStatus, ertrag: { ...ertrag, kg: runde(ertrag.kg) } };
+  const proAlter = [ausgewachsen, jung].map((a) => ({ ...a, ertragKg: runde(a.ertragKg) }));
+  return { gesamt, proSorte, proStatus, proAlter, ertrag: { ...ertrag, kg: runde(ertrag.kg) } };
 }

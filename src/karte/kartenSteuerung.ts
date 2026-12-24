@@ -69,7 +69,7 @@ export interface KartenSteuerung {
   /** Zeigt den aktuellen Messpunkt der GPS-Mittelung (null blendet ihn aus). */
   zeigeMesspunkt(punkt: Position | null): void;
   /** Macht einen Baum ziehbar; meldet jede neue Position. Rückgabe beendet das Verschieben. */
-  verschiebeBaum(id: string, start: Position, beiBewegt: (punkt: Position) => void): () => void;
+  verschiebeBaum(id: string, start: Position, jungbaum: boolean, beiBewegt: (punkt: Position) => void): () => void;
   entferne(): void;
 }
 
@@ -258,11 +258,11 @@ export function erstelleKarte(
         messpunkt.setLngLat([punkt[0], punkt[1]]);
       }
     },
-    verschiebeBaum: (id, start, beiBewegt) => {
+    verschiebeBaum: (id, start, jungbaum, beiBewegt) => {
       versteckeBaum(karte, id);
       markiereBaumAuswahl(karte, []);
       const element = document.createElement('div');
-      element.className = 'eckpunkt baum-ziehen';
+      element.className = jungbaum ? 'eckpunkt baum-ziehen-jung' : 'eckpunkt baum-ziehen';
       const marker = new Marker({ element, draggable: true }).setLngLat([start[0], start[1]]).addTo(karte);
       marker.on('dragend', () => {
         const { lng, lat } = marker.getLngLat();

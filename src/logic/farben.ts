@@ -34,6 +34,8 @@ export interface BaumPunktEigenschaften {
   nummer: string;
   innen: string;
   ring: string;
+  /** Jungbaum: Dreieck statt Kreis */
+  jung: boolean;
   /** 1 oder FILTER_DECKKRAFT */
   deckkraft: number;
   /** Faktor für Radius und Ring: 1 oder FILTER_VERGROESSERUNG */
@@ -79,6 +81,7 @@ export function baumPunkte(
             nummer: b.nummer,
             innen: innenfarbe(m.status),
             ring: ringfarbe(b.sorte_id ? sorteNachId.get(b.sorte_id) : null),
+            jung: m.jungbaum,
             deckkraft: aktiv && !passt ? FILTER_DECKKRAFT : 1,
             groesse: aktiv && passt ? FILTER_VERGROESSERUNG : 1,
           },

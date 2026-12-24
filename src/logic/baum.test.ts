@@ -45,6 +45,7 @@ describe('neuerBaum', () => {
       lon: 10.005,
       gps_genauigkeit_m: null,
       hoehe_m: null,
+      jungbaum: false,
       notiz: '',
       aktualisiert_am: JETZT.toISOString(),
       geloescht: false,

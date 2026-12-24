@@ -43,6 +43,7 @@ function baum(id: string, nummer: string, sorte_id: string | null, weitere: Part
     lon: 10.005,
     gps_genauigkeit_m: null,
     hoehe_m: null,
+    jungbaum: false,
     notiz: '',
     ...basis,
     ...weitere,
@@ -51,7 +52,7 @@ function baum(id: string, nummer: string, sorte_id: string | null, weitere: Part
 
 const baeume: Baum[] = [
   baum('b-1', 'B-1', 's-m', { gps_genauigkeit_m: 2.4, hoehe_m: 55.5, notiz: 'Schnitt nötig', lat: 20.001, lon: 10.002 }),
-  baum('b-2', 'B-2', 's-a', { aktualisiert_am: '2026-09-02T10:00:00.000Z' }),
+  baum('b-2', 'B-2', 's-a', { jungbaum: true, aktualisiert_am: '2026-09-02T10:00:00.000Z' }),
   baum('b-3', 'Nordecke', null, { notiz: 'Zeile 1\nZeile 2 „mit“ Sonderzeichen: ı İ ş' }),
   baum('b-4', 'B-4', 's-m', { geloescht: true }),
 ];

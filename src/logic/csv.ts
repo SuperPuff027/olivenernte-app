@@ -1,4 +1,5 @@
 import type { ErnteStatus } from '../model/typen';
+import { istJungbaum } from './baum';
 import type { ExportDaten } from './exportGeojson';
 import type { Sprache } from './sprache';
 
@@ -48,6 +49,7 @@ export function csvText(kopf: readonly string[], zeilen: readonly (readonly Zell
 export const BAUM_SPALTEN = [
   'nummer',
   'sorte',
+  'jungbaum',
   'breite',
   'laenge',
   'gps_genauigkeit_m',
@@ -61,7 +63,7 @@ export const BAUM_SPALTEN = [
 ] as const;
 
 /** Spalten der Ernte-Historie */
-export const ERNTE_SPALTEN = ['nummer', 'sorte', 'saison', 'status', 'fuellstand', 'ertrag_kg', 'erntedatum', 'id'] as const;
+export const ERNTE_SPALTEN = ['nummer', 'sorte', 'jungbaum', 'saison', 'status', 'fuellstand', 'ertrag_kg', 'erntedatum', 'id'] as const;
 
 export type CsvSpalte = (typeof BAUM_SPALTEN)[number] | (typeof ERNTE_SPALTEN)[number];
 
@@ -73,7 +75,12 @@ function sortenNamen(daten: ExportDaten): (sorteId: string | null) => string | n
 }
 
 /** Eine Zeile pro aktivem Baum mit den Werten der angegebenen Saison. */
-export function baumZeilen(daten: ExportDaten, saison: number, statusText: (s: ErnteStatus) => string): Zelle[][] {
+export function baumZeilen(
+  daten: ExportDaten,
+  saison: number,
+  statusText: (s: ErnteStatus) => string,
+  jaNein: (ja: boolean) => string,
+): Zelle[][] {
   const sorteVon = sortenNamen(daten);
   const inSaison = new Map(
     daten.saisonStatus.filter((s) => !s.geloescht && s.jahr === saison).map((s) => [s.baum_id, s]),
@@ -87,6 +94,7 @@ export function baumZeilen(daten: ExportDaten, saison: number, statusText: (s: E
       return [
         b.nummer,
         sorteVon(b.sorte_id),
+        jaNein(istJungbaum(b)),
         b.lat,
         b.lon,
         b.gps_genauigkeit_m,
@@ -102,7 +110,11 @@ export function baumZeilen(daten: ExportDaten, saison: number, statusText: (s: E
 }
 
 /** Eine Zeile pro Baum und Saison (aktive Bäume und Einträge), Bäume nach Nummer, neueste Saison zuerst. */
-export function ernteZeilen(daten: ExportDaten, statusText: (s: ErnteStatus) => string): Zelle[][] {
+export function ernteZeilen(
+  daten: ExportDaten,
+  statusText: (s: ErnteStatus) => string,
+  jaNein: (ja: boolean) => string,
+): Zelle[][] {
   const sorteVon = sortenNamen(daten);
   const baumNachId = new Map(daten.baeume.filter((b) => !b.geloescht).map((b) => [b.id, b]));
   return daten.saisonStatus
@@ -114,6 +126,7 @@ export function ernteZeilen(daten: ExportDaten, statusText: (s: ErnteStatus) => 
       return [
         baum.nummer,
         sorteVon(baum.sorte_id),
+        jaNein(istJungbaum(baum)),
         s.jahr,
         statusText(s.status),
         s.fuellstand,

@@ -77,7 +77,7 @@ const DATEN: ExportDaten = {
   sorten,
   baeume: [
     baum('b10', 'B-10', 'm'),
-    baum('b2', 'B-2', 'm', { gps_genauigkeit_m: 2.5, hoehe_m: 55, notiz: 'Schnitt' }),
+    baum('b2', 'B-2', 'm', { gps_genauigkeit_m: 2.5, hoehe_m: 55, notiz: 'Schnitt', jungbaum: true }),
     baum('b3', 'B-3', 'x'),
     baum('b9', 'B-9', null, { geloescht: true }),
   ],
@@ -90,27 +90,28 @@ const DATEN: ExportDaten = {
   ],
 };
 const text = (s: SaisonStatus['status']) => s.toUpperCase();
+const jaNein = (ja: boolean) => (ja ? 'JA' : 'NEIN');
 
 describe('baumZeilen', () => {
-  const zeilen = baumZeilen(DATEN, 2026, text);
+  const zeilen = baumZeilen(DATEN, 2026, text, jaNein);
 
   it('aktive Bäume, natürlich nach Nummer sortiert', () => {
     expect(zeilen.map((z) => z[0])).toEqual(['B-2', 'B-3', 'B-10']);
   });
 
   it('Werte der Saison; Ertrag und Datum nur bei geerntet; gelöschte Sorte leer', () => {
-    expect(zeilen[0]).toEqual(['B-2', 'Memecik', 20.0012, 10.0034, 2.5, 55, 'GEERNTET', 4, 31.5, '2026-10-12', 'Schnitt', 'b2']);
-    expect(zeilen[1]).toEqual(['B-3', null, 20.0012, 10.0034, null, null, null, null, null, null, null, 'b3']);
-    expect(zeilen[2]?.slice(6, 10)).toEqual(['BEREIT', 5, null, null]);
+    expect(zeilen[0]).toEqual(['B-2', 'Memecik', 'JA', 20.0012, 10.0034, 2.5, 55, 'GEERNTET', 4, 31.5, '2026-10-12', 'Schnitt', 'b2']);
+    expect(zeilen[1]).toEqual(['B-3', null, 'NEIN', 20.0012, 10.0034, null, null, null, null, null, null, null, 'b3']);
+    expect(zeilen[2]?.slice(7, 11)).toEqual(['BEREIT', 5, null, null]);
   });
 });
 
 describe('ernteZeilen', () => {
   it('eine Zeile pro Baum und Saison, neueste Saison zuerst', () => {
-    expect(ernteZeilen(DATEN, text)).toEqual([
-      ['B-2', 'Memecik', 2026, 'GEERNTET', 4, 31.5, '2026-10-12', 'b2'],
-      ['B-2', 'Memecik', 2025, 'GEERNTET', 3, 20, '2025-11-02', 'b2'],
-      ['B-10', 'Memecik', 2026, 'BEREIT', 5, null, null, 'b10'],
+    expect(ernteZeilen(DATEN, text, jaNein)).toEqual([
+      ['B-2', 'Memecik', 'JA', 2026, 'GEERNTET', 4, 31.5, '2026-10-12', 'b2'],
+      ['B-2', 'Memecik', 'JA', 2025, 'GEERNTET', 3, 20, '2025-11-02', 'b2'],
+      ['B-10', 'Memecik', 'NEIN', 2026, 'BEREIT', 5, null, null, 'b10'],
     ]);
   });
 });

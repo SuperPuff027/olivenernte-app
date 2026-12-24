@@ -13,7 +13,7 @@ import {
 import type { Schluessel } from '../i18n';
 import { useSprache } from '../i18n/kontext';
 import type { KartenSteuerung } from '../karte/kartenSteuerung';
-import { fuellstandOptionen, letzteAenderung } from '../logic/baum';
+import { fuellstandOptionen, istJungbaum, letzteAenderung } from '../logic/baum';
 import { STANDARD_FUELLSTAND_MAX, STANDARD_STATUS } from '../logic/datensatz';
 import { innenfarbe } from '../logic/farben';
 import { formatiereDatum, formatiereGrad, formatiereKg, formatiereMeter, formatiereZeitpunkt } from '../logic/format';
@@ -21,6 +21,7 @@ import { normiereNummer, pruefeNummer, type NummernFehler } from '../logic/numme
 import { sortiereSorten } from '../logic/sorten';
 import { baumVerlauf } from '../logic/verlauf';
 import { ERNTE_STATUS, type Baum, type SaisonStatus, type Sorte } from '../model/typen';
+import { BaumSymbol } from './BaumSymbol';
 import { BaumVerschieben } from './BaumVerschieben';
 import { ErnteEingabe } from './ErnteEingabe';
 import { SortenWahl } from './SortenWahl';
@@ -320,6 +321,22 @@ export function BaumPanel({
             }}
             beiFehler={beiFehler}
           />
+
+          <h3>{t('alter.titel')}</h3>
+          <div class="auswahl-reihe" role="group" aria-label={t('alter.titel')}>
+            {[false, true].map((jung) => (
+              <button
+                key={String(jung)}
+                type="button"
+                class="knopf wahl-knopf alter-knopf"
+                aria-pressed={istJungbaum(baum) === jung}
+                onClick={() => istJungbaum(baum) !== jung && void speichereBaum({ jungbaum: jung })}
+              >
+                <BaumSymbol jungbaum={jung} />
+                {t(jung ? 'alter.jungbaum' : 'alter.ausgewachsen')}
+              </button>
+            ))}
+          </div>
 
           <label class="feld panel-feld">
             <span>{t('baum.nummer')}</span>

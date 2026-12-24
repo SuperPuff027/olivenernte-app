@@ -1,4 +1,5 @@
 import { ERNTE_STATUS, type Baum, type ErnteStatus, type SaisonStatus, type Sorte } from '../model/typen';
+import { istJungbaum } from './baum';
 import { STANDARD_STATUS } from './datensatz';
 
 export interface FuellstandBereich {
@@ -7,29 +8,32 @@ export interface FuellstandBereich {
 }
 
 /**
- * Filter der Kartenansicht nach Sorte, Erntestatus und Füllstand der aktuellen Saison.
+ * Filter der Kartenansicht nach Sorte, Baumalter sowie Erntestatus und Füllstand der aktuellen Saison.
  * - sorte: null = egal; { sorteId: null } = nur Bäume ohne Sorte
  * - status: null = egal
  * - fuellstand: null = egal; sonst passen nur Bäume mit geschätztem Füllstand im Bereich
+ * - jungbaum: null = egal; true = nur Jungbäume, false = nur ausgewachsene Bäume
  * Was gesetzt ist, muss alles passen.
  */
 export interface BaumFilter {
   sorte: { sorteId: string | null } | null;
   status: ErnteStatus | null;
   fuellstand: FuellstandBereich | null;
+  jungbaum: boolean | null;
 }
 
-export const KEIN_FILTER: BaumFilter = { sorte: null, status: null, fuellstand: null };
+export const KEIN_FILTER: BaumFilter = { sorte: null, status: null, fuellstand: null, jungbaum: null };
 
 /** Was vom Baum für den Filter zählt */
 export interface FilterMerkmale {
   sorteId: string | null;
   status: ErnteStatus;
   fuellstand: number | null;
+  jungbaum: boolean;
 }
 
 export function istFilterAktiv(filter: BaumFilter): boolean {
-  return filter.sorte !== null || filter.status !== null || filter.fuellstand !== null;
+  return filter.sorte !== null || filter.status !== null || filter.fuellstand !== null || filter.jungbaum !== null;
 }
 
 /** Sorte antippen: setzen, oder aufheben, wenn sie schon gewählt ist. */
@@ -41,6 +45,11 @@ export function umschalteSorte(filter: BaumFilter, sorteId: string | null): Baum
 /** Status antippen: setzen, oder aufheben, wenn er schon gewählt ist. */
 export function umschalteStatus(filter: BaumFilter, status: ErnteStatus): BaumFilter {
   return { ...filter, status: filter.status === status ? null : status };
+}
+
+/** Jungbäume (true) oder ausgewachsene Bäume (false) antippen: setzen, oder aufheben, wenn schon gewählt. */
+export function umschalteJungbaum(filter: BaumFilter, jungbaum: boolean): BaumFilter {
+  return { ...filter, jungbaum: filter.jungbaum === jungbaum ? null : jungbaum };
 }
 
 /**
@@ -88,9 +97,10 @@ export function statusNachBaum(saisonStatus: readonly SaisonStatus[]): (baumId: 
 }
 
 export function passtZuFilter(merkmale: FilterMerkmale, filter: BaumFilter): boolean {
-  const { sorte, status, fuellstand } = filter;
+  const { sorte, status, fuellstand, jungbaum } = filter;
   if (sorte !== null && sorte.sorteId !== merkmale.sorteId) return false;
   if (status !== null && status !== merkmale.status) return false;
+  if (jungbaum !== null && jungbaum !== merkmale.jungbaum) return false;
   if (fuellstand !== null) {
     if (merkmale.fuellstand === null) return false;
     if (merkmale.fuellstand < fuellstand.von || merkmale.fuellstand > fuellstand.bis) return false;
@@ -105,7 +115,7 @@ export function erstelleMerkmale(
 ): (baum: Baum) => FilterMerkmale {
   const aktiveSorten = new Set(sorten.filter((s) => !s.geloescht).map((s) => s.id));
   const saison = saisonNachBaum(saisonStatus);
-  return (baum) => ({ sorteId: wirksameSorte(baum, aktiveSorten), ...saison(baum.id) });
+  return (baum) => ({ sorteId: wirksameSorte(baum, aktiveSorten), jungbaum: istJungbaum(baum), ...saison(baum.id) });
 }
 
 /** Anzahl aktiver Bäume, die zum Filter passen (für die Anzeige neben dem Zähler). */
@@ -144,5 +154,7 @@ export function pruefeFilter(wert: unknown): BaumFilter {
     if (gueltig(von) && gueltig(bis) && von <= bis) fuellstand = { von, bis };
   }
 
-  return { sorte, status, fuellstand };
+  const jungbaum = typeof roh.jungbaum === 'boolean' ? roh.jungbaum : null;
+
+  return { sorte, status, fuellstand, jungbaum };
 }

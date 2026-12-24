@@ -59,7 +59,7 @@ export function zerlegeCsv(text: string): string[][] {
   return zeilen;
 }
 
-type Feld = 'nummer' | 'breite' | 'laenge' | 'sorte' | 'notiz' | 'gps' | 'hoehe' | 'id';
+type Feld = 'nummer' | 'breite' | 'laenge' | 'sorte' | 'jungbaum' | 'notiz' | 'gps' | 'hoehe' | 'id';
 
 /** Mögliche Überschriften (normalisiert) je Feld, in Deutsch, Englisch und Türkisch. */
 const UEBERSCHRIFTEN: Record<Feld, string[]> = {
@@ -67,6 +67,7 @@ const UEBERSCHRIFTEN: Record<Feld, string[]> = {
   breite: ['breite', 'breitengrad', 'lat', 'latitude', 'enlem'],
   laenge: ['laenge', 'laengengrad', 'lon', 'lng', 'long', 'longitude', 'boylam'],
   sorte: ['sorte', 'variety', 'cultivar', 'cesit'],
+  jungbaum: ['jungbaum', 'jung', 'youngtree', 'young', 'gencagac', 'genc'],
   notiz: ['notiz', 'bemerkung', 'note', 'notes', 'not', 'aciklama'],
   gps: ['gpsgenauigkeit', 'genauigkeit', 'gpsaccuracy', 'accuracy', 'gpsdogrulugu', 'dogruluk'],
   hoehe: ['hoehe', 'elevation', 'altitude', 'yukseklik'],
@@ -112,6 +113,9 @@ function textZelle(wert: string | undefined): string {
   const t = (wert ?? '').trim();
   return /^'[=+\-@]/.test(t) ? t.slice(1) : t;
 }
+
+/** „Ja“ in den Sprachen der App (und übliche Kurzformen) */
+const JA = ['ja', 'j', 'yes', 'y', 'evet', 'e', 'x', '1', 'true', 'wahr'];
 
 const MAX_ID_LAENGE = 100;
 
@@ -161,6 +165,7 @@ export function leseCsvBaeume(text: string): CsvLeseErgebnis {
       hoehe_m: leseDezimal(wert(zeile, 'hoehe')),
       gps_genauigkeit_m: genauigkeit !== null && genauigkeit >= 0 ? genauigkeit : null,
       sorte: wert(zeile, 'sorte') || null,
+      jungbaum: JA.includes(wert(zeile, 'jungbaum').toLowerCase()),
       notiz: wert(zeile, 'notiz'),
       aktualisiert_am: null,
       saison: [],

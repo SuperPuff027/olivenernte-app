@@ -5,16 +5,21 @@ import { ladeAlleSaisonStatus, ladeHain } from '../db/repo';
 import { ladeSektoren } from '../db/sektoren';
 import { useSprache } from '../i18n/kontext';
 import {
+  ALTER_AUSWAHL,
   baeumeNachErtrag,
   ernten,
+  erntenNachAlter,
+  ertragProAlterUndJahr,
   ertragProSektorUndJahr,
   ertragProSorteUndJahr,
   fuellstandGegenErtrag,
+  type AlterAuswahl,
   type BaumErtrag,
   type Ernte,
   type JahresWert,
   type SektorZeile,
 } from '../logic/auswertung';
+import { istJungbaum } from '../logic/baum';
 import { RING_OHNE_SORTE } from '../logic/farben';
 import { formatiereKg, formatiereZahl } from '../logic/format';
 import { ordneSektorenZu } from '../logic/sektoren';
@@ -50,6 +55,8 @@ export function Auswertung({ saison, beiBaum, beiSchliessen, beiFehler }: Props)
   const [daten, setDaten] = useState<Daten | null>(null);
   /** Jahr für Rangliste und Füllstand; null = alle Jahre (nur Füllstand) */
   const [jahr, setJahr] = useState<number | null>(saison);
+  /** Alle Bäume, ohne Jungbäume oder nur Jungbäume; gilt für die ganze Auswertung */
+  const [alter, setAlter] = useState<AlterAuswahl>('alle');
 
   useEffect(() => {
     void Promise.all([ladeBestand(), ladeAlleSaisonStatus(), ladeHain(), ladeSektoren()])
@@ -68,9 +75,10 @@ export function Auswertung({ saison, beiBaum, beiSchliessen, beiFehler }: Props)
       });
   }, []);
 
+  const gezaehlt = useMemo(() => erntenNachAlter(daten?.alleErnten ?? [], alter), [daten, alter]);
   const tabelle = useMemo(
-    () => (daten ? ertragProSorteUndJahr(daten.alleErnten, daten.sorten, sprache) : null),
-    [daten, sprache],
+    () => (daten ? ertragProSorteUndJahr(gezaehlt, daten.sorten, sprache) : null),
+    [daten, gezaehlt, sprache],
   );
 
   // Vorauswahl: angezeigte Saison, sonst die neueste mit Erträgen.
@@ -84,7 +92,7 @@ export function Auswertung({ saison, beiBaum, beiSchliessen, beiFehler }: Props)
   const anzahlBaeume = (n: number) =>
     n === 1 ? t('auswertung.ein_baum') : t('auswertung.baeume_anzahl', { n: formatiereZahl(n, sprache) });
 
-  if (tabelle.jahre.length === 0) {
+  if (daten.alleErnten.length === 0) {
     return (
       <Blatt titel={t('auswertung.titel')} beiSchliessen={beiSchliessen}>
         <p>{t('auswertung.leer')}</p>
@@ -92,8 +100,28 @@ export function Auswertung({ saison, beiBaum, beiSchliessen, beiFehler }: Props)
     );
   }
 
-  const rangliste = jahr === null ? null : baeumeNachErtrag(daten.alleErnten, jahr, RANGLISTE_ANZAHL);
-  const stufen = fuellstandGegenErtrag(daten.alleErnten, jahr, daten.fuellstandMax);
+  // Die Auswahl erscheint erst, wenn es Jungbäume mit Ertrag gibt.
+  const alterWahl = daten.alleErnten.some((e) => istJungbaum(e.baum)) && (
+    <div class="saison-wahl" role="group" aria-label={t('alter.titel')}>
+      {ALTER_AUSWAHL.map((a) => (
+        <button key={a} type="button" class="knopf wahl-knopf alter-knopf" aria-pressed={alter === a} onClick={() => setAlter(a)}>
+          {t(`auswertung.alter_${a}`)}
+        </button>
+      ))}
+    </div>
+  );
+
+  if (tabelle.jahre.length === 0) {
+    return (
+      <Blatt titel={t('auswertung.titel')} beiSchliessen={beiSchliessen}>
+        {alterWahl}
+        <p>{t('auswertung.auswahl_leer')}</p>
+      </Blatt>
+    );
+  }
+
+  const rangliste = jahr === null ? null : baeumeNachErtrag(gezaehlt, jahr, RANGLISTE_ANZAHL);
+  const stufen = fuellstandGegenErtrag(gezaehlt, jahr, daten.fuellstandMax);
   const hoechsterMittelwert = Math.max(0, ...stufen.map((s) => s.mittelKg ?? 0));
 
   const baumListe = (liste: BaumErtrag[], groesster: number) => (
@@ -103,6 +131,7 @@ export function Auswertung({ saison, beiBaum, beiSchliessen, beiFehler }: Props)
           <button type="button" class="statistik-zeile" onClick={() => beiBaum(baum)}>
             <span class="statistik-name">
               {baum.nummer}
+              {istJungbaum(baum) && <small>{t('alter.jungbaum')}</small>}
               <span class="balken" style={{ width: `${groesster > 0 ? (menge / groesster) * 100 : 0}%` }} />
             </span>
             <strong>{kg(menge)}</strong>
@@ -112,7 +141,7 @@ export function Auswertung({ saison, beiBaum, beiSchliessen, beiFehler }: Props)
     </ul>
   );
 
-  const sektorZeilen = ertragProSektorUndJahr(daten.alleErnten, daten.sektoren, daten.zuordnung, sprache);
+  const sektorZeilen = ertragProSektorUndJahr(gezaehlt, daten.sektoren, daten.zuordnung, sprache);
   const summe = (z: SektorZeile) => [...z.proJahr.values()].reduce((a, w) => a + w.kg, 0);
   const mitErtrag = sektorZeilen.filter((z) => z.sektor !== null && z.proJahr.size > 0);
   // Mehr Farben wären nicht sicher unterscheidbar: dann die ertragreichsten, in Namensreihenfolge.
@@ -177,6 +206,7 @@ export function Auswertung({ saison, beiBaum, beiSchliessen, beiFehler }: Props)
   return (
     <Blatt titel={t('auswertung.titel')} beiSchliessen={beiSchliessen}>
       <p class="panel-hilfe">{t('auswertung.hinweis')}</p>
+      {alterWahl}
 
       <h3>{t('auswertung.pro_sorte')}</h3>
       {ertragTabelle(
@@ -195,6 +225,20 @@ export function Auswertung({ saison, beiBaum, beiSchliessen, beiFehler }: Props)
           ),
           proJahr: z.proJahr,
         })),
+      )}
+
+      {alterWahl && alter === 'alle' && (
+        <>
+          <h3>{t('auswertung.pro_alter')}</h3>
+          {ertragTabelle(
+            t('alter.titel'),
+            ertragProAlterUndJahr(gezaehlt).map((z) => ({
+              id: String(z.jungbaum),
+              kopf: t(z.jungbaum ? 'alter.jungbaeume' : 'alter.ausgewachsen'),
+              proJahr: z.proJahr,
+            })),
+          )}
+        </>
       )}
 
       <h3>{t('auswertung.pro_sektor')}</h3>

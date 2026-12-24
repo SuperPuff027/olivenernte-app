@@ -1,4 +1,5 @@
 import type { Baum, Grundstueck, SaisonStatus, Sektor, Sorte } from '../model/typen';
+import { istJungbaum } from './baum';
 import { APP_MITGLIED } from './importGeojson';
 
 // Export aller aktiven Daten als GeoJSON-FeatureCollection. Lesbar für GIS-Programme
@@ -65,6 +66,7 @@ export function erstelleExport(daten: ExportDaten, jetzt: Date, aktuellesJahr: n
           sorte: sorte?.name ?? null,
           // Flach für GIS-Programme (Einfärben nach Status); beim Import zählt „saison“.
           ringfarbe: sorte?.ringfarbe ?? null,
+          jungbaum: istJungbaum(b),
           status: aktuell?.status ?? null,
           fuellstand: aktuell?.fuellstand ?? null,
           gps_genauigkeit_m: b.gps_genauigkeit_m,

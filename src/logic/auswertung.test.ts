@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Baum, SaisonStatus, Sektor, Sorte } from '../model/typen';
-import { baeumeNachErtrag, ernten, ertragProSektorUndJahr, ertragProSorteUndJahr, fuellstandGegenErtrag } from './auswertung';
+import { baeumeNachErtrag, ernten, erntenNachAlter, ertragProAlterUndJahr, ertragProSektorUndJahr, ertragProSorteUndJahr, fuellstandGegenErtrag } from './auswertung';
 
 const basis = { aktualisiert_am: '2026-01-01T00:00:00.000Z', geloescht: false };
 // Beliebige Testposition
@@ -138,5 +138,22 @@ describe('ertragProSektorUndJahr', () => {
     expect(zeilen[1]!.proJahr.get(2025)).toEqual({ kg: 42.5, baeume: 2 });
     expect(zeilen[1]!.proJahr.get(2026)).toEqual({ kg: 10, baeume: 1 });
     expect(zeilen[2]!.proJahr.get(2026)).toEqual({ kg: 7, baeume: 1 });
+  });
+});
+
+describe('Baumalter', () => {
+  const mitJung = ernten(baeume.map((b) => (b.id === 'B-4' ? { ...b, jungbaum: true } : b)), sorten, status);
+
+  it('grenzt die Ernten auf Jungbäume oder ausgewachsene Bäume ein', () => {
+    expect(erntenNachAlter(mitJung, 'alle')).toHaveLength(6);
+    expect(erntenNachAlter(mitJung, 'jung').map((e) => e.baum.id)).toEqual(['B-4']);
+    expect(erntenNachAlter(mitJung, 'ausgewachsen')).toHaveLength(5);
+  });
+
+  it('Ertrag pro Jahr getrennt; ohne Jungbäume nur eine Zeile', () => {
+    const [ausgewachsen, jung] = ertragProAlterUndJahr(mitJung);
+    expect(ausgewachsen?.proJahr.get(2026)).toEqual({ kg: 58, baeume: 2 });
+    expect(jung).toEqual({ jungbaum: true, proJahr: new Map([[2026, { kg: 7, baeume: 1 }]]) });
+    expect(ertragProAlterUndJahr(alle).map((z) => z.jungbaum)).toEqual([false]);
   });
 });

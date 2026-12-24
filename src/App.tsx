@@ -33,6 +33,7 @@ import { BaumEintragen } from './ui/BaumEintragen';
 import { Auswertung } from './ui/Auswertung';
 import { BaumLoeschen } from './ui/BaumLoeschen';
 import { BaumPanel } from './ui/BaumPanel';
+import { BaumSymbol } from './ui/BaumSymbol';
 import { Einstellungen } from './ui/Einstellungen';
 import { ExportBlatt } from './ui/ExportBlatt';
 import { EintragWahl } from './ui/EintragWahl';
@@ -431,10 +432,10 @@ export function App() {
     else setHinweis({ schluessel: 'naechste.kein_weiterer', art: 'info' });
   }
 
-  async function gpsUebernehmen(punkt: Position, genauigkeit_m: number) {
+  async function gpsUebernehmen(punkt: Position, genauigkeit_m: number, jungbaum: boolean) {
     setGpsMessung(false);
     try {
-      const { baum, ausserhalb } = await legeBaumAn(punkt, genauigkeit_m);
+      const { baum, ausserhalb } = await legeBaumAn(punkt, genauigkeit_m, jungbaum);
       setHinweis(
         ausserhalb
           ? { schluessel: 'baum.ausserhalb', platzhalter: { nummer: baum.nummer }, art: 'fehler' }
@@ -564,6 +565,7 @@ export function App() {
                     aria-hidden="true"
                   />
                 )}
+                {filter.jungbaum !== null && <BaumSymbol jungbaum={filter.jungbaum} />}
                 <span class="filter-name">
                   {filterBeschreibung(filter, filterSorte?.name ?? null, t)} ({formatiereZahl(treffer, sprache)})
                 </span>
@@ -755,6 +757,7 @@ export function App() {
           beiHinzufuegen={(ids) => setMehrfach((alt) => new Set([...(alt ?? []), ...ids]))}
           sorten={sorten}
           saison={gezeigteSaison}
+          beiJungbaumGesetzt={neuLaden}
           beiSorteGesetzt={neuLaden}
           beiStatusGesetzt={() => {
             setMehrfach(new Set());
@@ -819,7 +822,8 @@ export function App() {
       {gpsMessung && steuerung.current && (
         <GpsMessung
           steuerung={steuerung.current}
-          beiUebernehmen={(punkt, genauigkeit) => void gpsUebernehmen(punkt, genauigkeit)}
+          mitJungbaum
+          beiUebernehmen={(punkt, genauigkeit, jungbaum) => void gpsUebernehmen(punkt, genauigkeit, jungbaum)}
           beiAbbrechen={() => setGpsMessung(false)}
         />
       )}

@@ -2,6 +2,11 @@ import type { Baum, Grundstueck, Position, SaisonStatus } from '../model/typen';
 import { naechsteNummer } from './nummern';
 import { liegtImPolygon } from './polygon';
 
+/** Ist der Baum als Jungbaum markiert? Ältere Datensätze haben das Feld nicht. */
+export function istJungbaum(baum: Pick<Baum, 'jungbaum'>): boolean {
+  return baum.jungbaum === true;
+}
+
 export interface NeuerBaum {
   baum: Baum;
   /** Liegt außerhalb der Grundstücksgrenze (wird trotzdem gespeichert, nur Hinweis). */
@@ -19,6 +24,7 @@ export function neuerBaum(
   gps_genauigkeit_m: number | null,
   jetzt: Date,
   id: string,
+  jungbaum = false,
 ): NeuerBaum {
   const aktivesGrundstueck = grundstueck && !grundstueck.geloescht ? grundstueck : null;
   return {
@@ -31,6 +37,7 @@ export function neuerBaum(
       lon: punkt[0],
       gps_genauigkeit_m,
       hoehe_m: punkt[2] ?? null,
+      jungbaum,
       notiz: '',
       aktualisiert_am: jetzt.toISOString(),
       geloescht: false,

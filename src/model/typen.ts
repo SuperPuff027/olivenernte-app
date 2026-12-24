@@ -51,6 +51,8 @@ export interface Baum extends MitId {
   gps_genauigkeit_m: number | null;
   /** Höhe über Meer; Vorbereitung für 3D-Terrain. */
   hoehe_m: number | null;
+  /** Junger Baum (Dreieck auf der Karte); fehlt bei älteren Datensätzen = nein. */
+  jungbaum?: boolean;
   notiz: string;
 }
 

@@ -826,6 +826,16 @@ body,
   box-shadow: 0 0 0 2px #ffffff;
 }
 
+/* Jungbaum beim Verschieben: Dreieck, Schwerpunkt in der Mitte (= Baumposition) */
+.baum-ziehen-jung::after {
+  inset: 4px;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: center / contain no-repeat
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-20 -20 40 40'%3E%3Cpath d='M0-15L13 7.5H-13z' fill='%23fff' stroke='%23fff' stroke-width='9'/%3E%3Cpath d='M0-15L13 7.5H-13z' fill='%23fff' stroke='%23000' stroke-width='4.5'/%3E%3Ccircle r='2.8'/%3E%3C/svg%3E");
+}
+
 .panel-knopf {
   margin-top: var(--abstand);
   box-shadow: none;
@@ -949,6 +959,47 @@ body,
   border-radius: 50%;
   border: 6px solid;
   box-shadow: 0 0 0 2px var(--farbe-text);
+}
+
+/* Jungbaum: Dreieck statt Kreis */
+.baum-dreieck {
+  flex: none;
+  width: 32px;
+  height: 32px;
+}
+
+/* Nur die Form (Wahl und Filter nach Baumalter) */
+.baum-form {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+
+.alter-knopf {
+  font-size: 0.95rem;
+  justify-content: center;
+}
+
+/* Breite nach Textlänge, damit auch auf schmalen Handys nichts übersteht */
+.auswahl-reihe .alter-knopf {
+  flex: 1 1 auto;
+  gap: 6px;
+}
+
+.bearbeitung-leiste .auswahl-reihe .knopf-schmal {
+  flex: 1 1 auto;
+  font-size: 0.9rem;
+}
+
+.jungbaum-knopf[aria-pressed='true']:not(:disabled) {
+  background: var(--farbe-akzent);
+  border-color: var(--farbe-akzent);
+  color: var(--farbe-auf-akzent);
+}
+
+.bearbeitung-leiste .auswahl-reihe .knopf-nur-symbol {
+  flex: none;
+  width: var(--touch-min);
 }
 
 .saison-vorschlag {

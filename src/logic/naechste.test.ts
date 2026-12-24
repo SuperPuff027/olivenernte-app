@@ -82,12 +82,12 @@ describe('naechsteBaeume', () => {
   });
 
   it('nur passende Bäume: Sorte und Status', () => {
-    const f: BaumFilter = { sorte: { sorteId: 'm' }, status: 'bereit', fuellstand: null };
+    const f: BaumFilter = { sorte: { sorteId: 'm' }, status: 'bereit', fuellstand: null, jungbaum: null };
     expect(nummern(f)).toEqual(['B-2', 'B-1']);
   });
 
   it('geerntete Bäume nur, wenn der Filter sie verlangt', () => {
-    expect(nummern({ sorte: null, status: 'geerntet', fuellstand: null })).toEqual(['B-6']);
+    expect(nummern({ sorte: null, status: 'geerntet', fuellstand: null, jungbaum: null })).toEqual(['B-6']);
   });
 
   it('begrenzt die Anzahl und schließt den Bezugsbaum aus', () => {
@@ -97,6 +97,6 @@ describe('naechsteBaeume', () => {
   });
 
   it('leere Liste, wenn nichts passt', () => {
-    expect(nummern({ sorte: { sorteId: 'unbekannt' }, status: null, fuellstand: null })).toEqual([]);
+    expect(nummern({ sorte: { sorteId: 'unbekannt' }, status: null, fuellstand: null, jungbaum: null })).toEqual([]);
   });
 });

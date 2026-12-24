@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { alsPolygon } from '../logic/polygon';
-import { aendereBaum, ladeBaum, legeBaumAn, loescheBaeume, loescheBaum, setzeSorteFuerBaeume, verschiebeBaum } from './baeume';
+import { aendereBaum, ladeBaum, legeBaumAn, loescheBaeume, loescheBaum, setzeJungbaumFuerBaeume, setzeSorteFuerBaeume, verschiebeBaum } from './baeume';
 import { db } from './datenbank';
 import { speichereGrundstueck } from './grundstueck';
 import { ladeAktive } from './repo';
@@ -133,5 +133,20 @@ describe('setzeSorteFuerBaeume', () => {
     expect((await db.baeume.get(weg.id))?.sorte_id).toBeNull();
     expect(await setzeSorteFuerBaeume([a.id, b.id], null)).toBe(2);
     expect((await ladeBaum(b.id))?.sorte_id).toBeNull();
+  });
+});
+
+describe('Jungbaum', () => {
+  it('beim Anlegen, einzeln und für mehrere setzen; Datensätze ohne das Feld gelten als nein', async () => {
+    const jung = (await legeBaumAn([10.001, 20], null, true)).baum;
+    const alt = (await legeBaumAn([10.002, 20])).baum;
+    expect([jung.jungbaum, alt.jungbaum]).toEqual([true, false]);
+    // Datensatz aus einer älteren App-Version
+    await db.baeume.update(alt.id, { jungbaum: undefined });
+    expect(await setzeJungbaumFuerBaeume([jung.id, alt.id], true)).toBe(1);
+    expect((await ladeBaum(alt.id))?.jungbaum).toBe(true);
+    expect(await setzeJungbaumFuerBaeume([jung.id, alt.id], false)).toBe(2);
+    await aendereBaum(jung.id, { jungbaum: true }, 'de');
+    expect((await ladeBaum(jung.id))?.jungbaum).toBe(true);
   });
 });
