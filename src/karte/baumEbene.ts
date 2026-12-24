@@ -84,8 +84,8 @@ export function legeBaumEbeneAn(karte: MapLibreMap) {
   });
 }
 
-export function markiereBaumAuswahl(karte: MapLibreMap, id: string | null) {
-  for (const ebene of AUSWAHL_EBENEN) karte.setFilter(ebene, ['==', ['get', 'id'], id ?? '']);
+export function markiereBaumAuswahl(karte: MapLibreMap, ids: readonly string[]) {
+  for (const ebene of AUSWAHL_EBENEN) karte.setFilter(ebene, ['in', ['get', 'id'], ['literal', [...ids]]]);
 }
 
 /** Der Baum, der einem Tipp am nächsten liegt (innerhalb der Trefferfläche), sonst null. */

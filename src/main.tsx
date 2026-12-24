@@ -4,6 +4,7 @@ import { ladeEinstellungen } from './db/repo';
 import { fordereDauerhaftenSpeicher } from './db/speicher';
 import { SprachAnbieter } from './i18n/kontext';
 import { ermittleSprache } from './logic/sprache';
+import { starteThema } from './ui/thema';
 import './stil.css';
 
 // Manche Browser (u. a. ältere iOS-Versionen) lassen das Öffnen von IndexedDB hängen.
@@ -23,6 +24,7 @@ async function ladeGespeicherteSprache(): Promise<string | null> {
 }
 
 async function start() {
+  starteThema();
   void fordereDauerhaftenSpeicher(navigator.storage);
 
   const gespeicherteSprache = await ladeGespeicherteSprache();

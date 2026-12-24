@@ -26,6 +26,7 @@ import { zaehleBaeume } from './logic/statistik';
 import type { Baum, Grundstueck, Position, SaisonStatus, Sorte } from './model/typen';
 import { BaumEintragen } from './ui/BaumEintragen';
 import { Auswertung } from './ui/Auswertung';
+import { BaumLoeschen } from './ui/BaumLoeschen';
 import { BaumPanel } from './ui/BaumPanel';
 import { Einstellungen } from './ui/Einstellungen';
 import { ExportBlatt } from './ui/ExportBlatt';
@@ -33,6 +34,7 @@ import { EintragWahl } from './ui/EintragWahl';
 import { GpsMessung } from './ui/GpsMessung';
 import { GrenzBearbeitung } from './ui/GrenzBearbeitung';
 import { ImportVorschau } from './ui/ImportVorschau';
+import { MehrfachAuswahl } from './ui/MehrfachAuswahl';
 import { Menue } from './ui/Menue';
 import { NaechsteBaeume } from './ui/NaechsteBaeume';
 import { OfflineKarte } from './ui/OfflineKarte';
@@ -87,6 +89,10 @@ export function App() {
   const [grenzeBearbeiten, setGrenzeBearbeiten] = useState(false);
   const [baumEintragen, setBaumEintragen] = useState(false);
   const [ausgewaehlt, setAusgewaehlt] = useState<string | null>(null);
+  /** Mehrfachauswahl: IDs der angetippten Bäume; null = Modus aus */
+  const [mehrfach, setMehrfach] = useState<ReadonlySet<string> | null>(null);
+  /** Bäume, für die gerade die Löschen-Rückfrage offen ist */
+  const [loeschIds, setLoeschIds] = useState<readonly string[] | null>(null);
   const [eintragWahl, setEintragWahl] = useState(false);
   const [gpsMessung, setGpsMessung] = useState(false);
   const [baumVerschieben, setBaumVerschieben] = useState(false);
@@ -118,6 +124,15 @@ export function App() {
   const treffer = useMemo(
     () => zaehleTreffer(baeume, sorten, saisonStatus, filter),
     [baeume, sorten, saisonStatus, filter],
+  );
+
+  const mehrfachBaeume = useMemo(
+    () => (mehrfach ? baeume.filter((b) => !b.geloescht && mehrfach.has(b.id)) : []),
+    [baeume, mehrfach],
+  );
+  const loeschBaeume = useMemo(
+    () => (loeschIds ? baeume.filter((b) => !b.geloescht && loeschIds.includes(b.id)) : []),
+    [baeume, loeschIds],
   );
 
   // Lädt alles, was die Karte zeigt, und reicht es an sie weiter.
@@ -170,15 +185,28 @@ export function App() {
   // Tipp auf einen Baum öffnet das Panel, Tipp daneben schließt es; nicht in Bearbeitungsmodi.
   const modusAktiv = useRef(false);
   modusAktiv.current = grenzeBearbeiten || baumEintragen || gpsMessung || baumVerschieben;
+  const mehrfachAktiv = useRef(false);
+  mehrfachAktiv.current = mehrfach !== null;
   useEffect(() => {
     if (!karteBereit) return;
     steuerung.current?.beiBaumTipp((id) => {
+      if (mehrfachAktiv.current) {
+        // Antippen wählt aus, nochmal antippen wieder ab; daneben tippen ändert nichts.
+        if (id) {
+          setMehrfach((alt) => {
+            const neu = new Set(alt);
+            if (!neu.delete(id)) neu.add(id);
+            return neu;
+          });
+        }
+        return;
+      }
       if (!modusAktiv.current) setAusgewaehlt(id);
     });
   }, [karteBereit]);
   useEffect(() => {
-    steuerung.current?.markiereBaum(ausgewaehlt);
-  }, [ausgewaehlt, karteBereit]);
+    steuerung.current?.markiereBaeume(mehrfach ? [...mehrfach] : ausgewaehlt ? [ausgewaehlt] : []);
+  }, [ausgewaehlt, mehrfach, karteBereit]);
 
   const beiStandortFehler = useCallback(
     (code: number) => setHinweis({ schluessel: standortFehlerText(code), art: 'fehler' }),
@@ -283,7 +311,11 @@ export function App() {
       fehler('baum.fehler.speichern');
     }
   }
-  const modus = grenzeBearbeiten ? 'app app-bearbeitung' : baumEintragen ? 'app app-bearbeitung-einzeilig' : 'app';
+  const modus = grenzeBearbeiten
+    ? 'app app-bearbeitung'
+    : mehrfach
+      ? 'app app-bearbeitung-zweizeilig'
+      : baumEintragen ? 'app app-bearbeitung-einzeilig' : 'app';
 
   return (
     <main class={modus}>
@@ -299,7 +331,7 @@ export function App() {
         </div>
       )}
 
-      {!grenzeBearbeiten && !baumEintragen && !gpsMessung && (
+      {!grenzeBearbeiten && !baumEintragen && !gpsMessung && !mehrfach && (
         <div class="zaehler">
           {ansichtSaison !== null && (
             <div class="saison-ansicht" role="status">
@@ -324,6 +356,24 @@ export function App() {
               <path d="M12 19l-3-6h6z" fill="none" stroke="currentColor" stroke-width="1.5" />
             </svg>
             <span>{t('naechste.knopf')}</span>
+          </button>
+          <button
+            type="button"
+            class="knopf knopf-symbolisch"
+            onClick={() => {
+              setHinweis(null);
+              setAusgewaehlt(null);
+              setMehrfach(new Set());
+            }}
+            aria-label={t('mehrfach.knopf')}
+            title={t('mehrfach.knopf')}
+          >
+            {/* Zwei abgehakte Baumpunkte hintereinander */}
+            <svg viewBox="0 0 24 24" aria-hidden="true" class="knopf-symbol" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M8.5 4.2A7 7 0 1 1 19.8 15.5" />
+              <circle cx="9.5" cy="14.5" r="7" />
+              <path d="M6.5 14.7l2.2 2.2 4-4.4" />
+            </svg>
           </button>
           {istFilterAktiv(filter) && (
             <span class="filter-anzeige">
@@ -357,7 +407,7 @@ export function App() {
         </div>
       )}
 
-      {!grenzeBearbeiten && !baumEintragen && !gpsMessung && !ausgewaehlt && (
+      {!grenzeBearbeiten && !baumEintragen && !gpsMessung && !mehrfach && !ausgewaehlt && (
         <nav class="leiste">
           <button type="button" class="knopf" onClick={() => setMenueOffen(true)} aria-label={t('menue.oeffnen')}>
             <svg viewBox="0 0 24 24" aria-hidden="true" class="knopf-symbol">
@@ -367,7 +417,7 @@ export function App() {
           </button>
           <button
             type="button"
-            class="knopf"
+            class="knopf knopf-primaer"
             onClick={() => {
               setHinweis(null);
               setEintragWahl(true);
@@ -418,14 +468,61 @@ export function App() {
           steuerung={steuerung.current}
           beiSchliessen={() => setAusgewaehlt(null)}
           beiGeaendert={neuLaden}
-          beiGeloescht={(nummer) => {
-            setAusgewaehlt(null);
-            setHinweis({ schluessel: 'baum.geloescht', platzhalter: { nummer }, art: 'info' });
-            neuLaden();
-          }}
+          beiLoeschen={(id) => setLoeschIds([id])}
           beiFehler={() => fehler('baum.fehler.speichern')}
           beiVerschiebeModus={setBaumVerschieben}
           beiNaechsterBaum={naechsterBaum}
+        />
+      )}
+
+      {mehrfach && steuerung.current && (
+        <MehrfachAuswahl
+          steuerung={steuerung.current}
+          auswahl={mehrfachBaeume}
+          saison={gezeigteSaison}
+          beiGeaendert={() => {
+            setMehrfach(new Set());
+            neuLaden();
+          }}
+          beiLoeschen={() => setLoeschIds(mehrfachBaeume.map((b) => b.id))}
+          beiFertig={() => setMehrfach(null)}
+          beiFehler={() => fehler('baum.fehler.speichern')}
+        />
+      )}
+
+      {loeschBaeume.length > 0 && (
+        <BaumLoeschen
+          auswahl={loeschBaeume}
+          baeume={baeume}
+          beiGeloescht={(umnummeriert) => {
+            const [erster] = loeschBaeume;
+            const geloescht: Hinweis =
+              loeschBaeume.length === 1 && erster
+                ? { schluessel: 'baum.geloescht', platzhalter: { nummer: erster.nummer }, art: 'info' }
+                : {
+                    schluessel: 'loeschen.fertig_mehrere',
+                    platzhalter: { n: formatiereZahl(loeschBaeume.length, sprache) },
+                    art: 'info',
+                  };
+            setLoeschIds(null);
+            setAusgewaehlt(null);
+            setMehrfach((alt) => (alt ? new Set() : null));
+            setHinweis(
+              umnummeriert > 0
+                ? {
+                    schluessel: 'loeschen.fertig_nachgerueckt',
+                    platzhalter: {
+                      geloescht: t(geloescht.schluessel, geloescht.platzhalter),
+                      n: formatiereZahl(umnummeriert, sprache),
+                    },
+                    art: 'info',
+                  }
+                : geloescht,
+            );
+            neuLaden();
+          }}
+          beiAbbrechen={() => setLoeschIds(null)}
+          beiFehler={() => fehler('baum.fehler.speichern')}
         />
       )}
 

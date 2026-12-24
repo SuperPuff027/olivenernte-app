@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Baum } from '../model/typen';
-import { naechsteNummer, normiereNummer, nummerWert, pruefeNummer } from './nummern';
+import { naechsteNummer, normiereNummer, nummerWert, planeNachruecken, pruefeNummer } from './nummern';
 
 // Beliebige Testposition
 const baum = (nummer: string, geloescht = false): Baum => ({
@@ -98,5 +98,36 @@ describe('pruefeNummer', () => {
     // Türkisch: I wird zu ı, also ist „kıyı“ dieselbe Nummer, „kiyi“ nicht.
     expect(pruefeNummer('kıyı', tr, 'tr')).toBe('doppelt');
     expect(pruefeNummer('kiyi', tr, 'tr')).toBeNull();
+  });
+});
+
+describe('planeNachruecken', () => {
+  const plan = (nummern: string[], weg: string[]) =>
+    planeNachruecken(nummern.map((n) => baum(n)), new Set(weg)).map((a) => `${a.alt}>${a.neu}`);
+
+  it('rückt nur Nummern nach dem gelöschten Baum nach', () => {
+    expect(plan(['B-12', 'B-15', 'B-13', 'B-14'], ['B-13'])).toEqual(['B-14>B-13', 'B-15>B-14']);
+  });
+
+  it('mehrere gelöschte Bäume: jede Nummer sinkt um die gelöschten unter ihr', () => {
+    expect(plan(['B-1', 'B-2', 'B-3', 'B-4', 'B-5', 'B-6'], ['B-2', 'B-5'])).toEqual(['B-3>B-2', 'B-4>B-3', 'B-6>B-4']);
+  });
+
+  it('behält ältere Lücken und fremde Formate', () => {
+    expect(plan(['B-1', 'B-3', 'Nordecke', 'B-9'], ['B-1'])).toEqual(['B-3>B-2', 'B-9>B-8']);
+    expect(plan(['B-1', 'Nordecke'], ['Nordecke'])).toEqual([]);
+  });
+
+  it('nichts zu tun beim höchsten Baum', () => {
+    expect(plan(['B-1', 'B-2'], ['B-2'])).toEqual([]);
+  });
+
+  it('eine noch vergebene doppelte Nummer wird nicht frei', () => {
+    const doppelt = { ...baum('B-2'), id: 'zweiter' };
+    expect(planeNachruecken([baum('B-2'), doppelt, baum('B-3')], new Set(['zweiter']))).toEqual([]);
+  });
+
+  it('ignoriert schon früher gelöschte Bäume', () => {
+    expect(planeNachruecken([baum('B-1', true), baum('B-2')], new Set(['B-1']))).toEqual([]);
   });
 });

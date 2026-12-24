@@ -1,6 +1,6 @@
 import { neuerBaum, verschobenerBaum, type NeuerBaum } from '../logic/baum';
-import { geaendert, neueId } from '../logic/datensatz';
-import { normiereNummer, pruefeNummer, type NummernFehler } from '../logic/nummern';
+import { alsGeloescht, geaendert, neueId } from '../logic/datensatz';
+import { normiereNummer, planeNachruecken, pruefeNummer, type NummernFehler } from '../logic/nummern';
 import type { Sprache } from '../logic/sprache';
 import type { Baum, Position } from '../model/typen';
 import { db } from './datenbank';
@@ -28,6 +28,31 @@ export async function legeBaumAn(punkt: Position, gps_genauigkeit_m: number | nu
 
 export function loescheBaum(id: string): Promise<void> {
   return loescheWeich(db.baeume, id);
+}
+
+/**
+ * Löscht mehrere Bäume (Soft-Delete) und lässt auf Wunsch die Nummern dahinter nachrücken.
+ * Alles in einer Transaktion: entweder ganz oder gar nicht.
+ */
+export async function loescheBaeume(
+  ids: readonly string[],
+  nachruecken: boolean,
+): Promise<{ geloescht: number; umnummeriert: number }> {
+  return db.transaction('rw', db.baeume, async () => {
+    const jetzt = new Date();
+    const aktive = await ladeAktive(db.baeume);
+    const weg = new Set(ids);
+    const geloescht = aktive.filter((b) => weg.has(b.id)).map((b) => alsGeloescht(b, jetzt));
+    const neueNummern = new Map(
+      nachruecken ? planeNachruecken(aktive, weg).map((a) => [a.id, a.neu] as const) : [],
+    );
+    const umnummeriert = aktive.flatMap((b) => {
+      const nummer = neueNummern.get(b.id);
+      return nummer === undefined ? [] : [geaendert({ ...b, nummer }, jetzt)];
+    });
+    await db.baeume.bulkPut([...geloescht, ...umnummeriert]);
+    return { geloescht: geloescht.length, umnummeriert: umnummeriert.length };
+  });
 }
 
 export type BaumAenderung = Partial<Pick<Baum, 'nummer' | 'sorte_id' | 'notiz'>>;

@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { alsPolygon } from '../logic/polygon';
-import { aendereBaum, ladeBaum, legeBaumAn, loescheBaum, verschiebeBaum } from './baeume';
+import { aendereBaum, ladeBaum, legeBaumAn, loescheBaeume, loescheBaum, verschiebeBaum } from './baeume';
 import { db } from './datenbank';
 import { speichereGrundstueck } from './grundstueck';
 import { ladeAktive } from './repo';
@@ -85,5 +85,36 @@ describe('verschiebeBaum', () => {
     const { baum } = await legeBaumAn([10.005, 20.005]);
     await loescheBaum(baum.id);
     expect(await verschiebeBaum(baum.id, [10.006, 20.006])).toBeNull();
+  });
+});
+
+describe('loescheBaeume', () => {
+  async function fuenfBaeume() {
+    const neu = [];
+    for (let i = 1; i <= 5; i++) neu.push((await legeBaumAn([10 + i / 1000, 20])).baum);
+    return neu;
+  }
+  const nummern = async (baeume: { id: string }[]) =>
+    Promise.all(baeume.map(async (b) => (await ladeBaum(b.id))?.nummer ?? null));
+
+  it('mit Nachrücken: Nummern dahinter sinken, die Bäume bleiben dieselben', async () => {
+    const b = await fuenfBaeume();
+    expect(await loescheBaeume([b[1]!.id, b[3]!.id], true)).toEqual({ geloescht: 2, umnummeriert: 2 });
+    expect(await nummern(b)).toEqual(['B-1', null, 'B-2', null, 'B-3']);
+    expect((await legeBaumAn([10.009, 20])).baum.nummer).toBe('B-4');
+  });
+
+  it('ohne Nachrücken bleiben alle Nummern', async () => {
+    const b = await fuenfBaeume();
+    expect(await loescheBaeume([b[1]!.id], false)).toEqual({ geloescht: 1, umnummeriert: 0 });
+    expect(await nummern(b)).toEqual(['B-1', null, 'B-3', 'B-4', 'B-5']);
+    expect((await db.baeume.get(b[1]!.id))?.geloescht).toBe(true);
+  });
+
+  it('unbekannte oder schon gelöschte Bäume ändern nichts', async () => {
+    const b = await fuenfBaeume();
+    await loescheBaum(b[0]!.id);
+    expect(await loescheBaeume([b[0]!.id, 'gibt-es-nicht'], true)).toEqual({ geloescht: 0, umnummeriert: 0 });
+    expect(await nummern(b)).toEqual([null, 'B-2', 'B-3', 'B-4', 'B-5']);
   });
 });

@@ -7,11 +7,12 @@ import {
   standardEinstellungen,
   standardHainEinstellungen,
 } from '../logic/datensatz';
-import { ernteAenderung } from '../logic/ernte';
+import { ernteAenderung, sammelAenderung } from '../logic/ernte';
 import {
   EINSTELLUNGEN_ID,
   HAIN_ID,
   type Einstellungen,
+  type ErnteStatus,
   type HainEinstellungen,
   type MitId,
   type SaisonStatus,
@@ -108,6 +109,25 @@ export async function markiereGeerntet(baum_id: string, jahr: number, kg: number
     const jetzt = new Date();
     const vorher = await ladeSaisonStatus(baum_id, jahr);
     return aendereSaisonStatus(baum_id, jahr, ernteAenderung(vorher, kg, jetzt));
+  });
+}
+
+/** Setzt den Status mehrerer Bäume in einer Transaktion; gibt die Anzahl geänderter Bäume zurück. */
+export async function setzeStatusFuerBaeume(
+  baumIds: readonly string[],
+  jahr: number,
+  status: ErnteStatus,
+): Promise<number> {
+  return db.transaction('rw', db.saison_status, async () => {
+    const jetzt = new Date();
+    let anzahl = 0;
+    for (const id of baumIds) {
+      const aenderung = sammelAenderung(await ladeSaisonStatus(id, jahr), status, jetzt);
+      if (!aenderung) continue;
+      await aendereSaisonStatus(id, jahr, aenderung);
+      anzahl++;
+    }
+    return anzahl;
   });
 }
 

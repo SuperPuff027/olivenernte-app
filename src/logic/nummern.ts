@@ -58,3 +58,33 @@ export function pruefeNummer(
   );
   return doppelt ? 'doppelt' : null;
 }
+
+export interface NummernAenderung {
+  id: string;
+  alt: string;
+  neu: string;
+}
+
+/**
+ * Nachrücken nach dem Löschen: Jede B-n sinkt um die Anzahl der gelöschten Nummern unter ihr.
+ * Schon vorher bestehende Lücken bleiben, fremde Formate bleiben unverändert. Trägt ein verbleibender
+ * Baum dieselbe Nummer wie ein gelöschter, ist sie nicht frei und zählt nicht mit.
+ */
+export function planeNachruecken(baeume: readonly Baum[], geloeschteIds: ReadonlySet<string>): NummernAenderung[] {
+  const frei = new Set<number>();
+  const verbleibend: { baum: Baum; wert: number }[] = [];
+  for (const baum of baeume) {
+    if (baum.geloescht) continue;
+    const wert = nummerWert(baum.nummer);
+    if (wert === null) continue;
+    if (geloeschteIds.has(baum.id)) frei.add(wert);
+    else verbleibend.push({ baum, wert });
+  }
+  for (const { wert } of verbleibend) frei.delete(wert);
+  const freie = [...frei];
+  return verbleibend
+    .map(({ baum, wert }) => ({ baum, wert, runter: freie.filter((f) => f < wert).length }))
+    .filter(({ runter }) => runter > 0)
+    .sort((a, b) => a.wert - b.wert)
+    .map(({ baum, wert, runter }) => ({ id: baum.id, alt: baum.nummer, neu: `${NUMMERN_PRAEFIX}${wert - runter}` }));
+}

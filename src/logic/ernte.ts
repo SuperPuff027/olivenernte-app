@@ -1,4 +1,5 @@
-import type { SaisonStatus } from '../model/typen';
+import type { ErnteStatus, SaisonStatus } from '../model/typen';
+import { STANDARD_STATUS } from './datensatz';
 
 // Ernte eines Baums: Status „geerntet“ mit Ertrag und Erntedatum.
 
@@ -20,5 +21,24 @@ export function ernteAenderung(vorher: SaisonStatus | null, kg: number | null, j
     status: 'geerntet',
     ertrag_kg: kg,
     erntedatum: warGeerntet && vorher.erntedatum ? vorher.erntedatum : lokalesDatum(jetzt),
+  };
+}
+
+/**
+ * Statusänderung für mehrere Bäume auf einmal (ohne Mengeneingabe); null = nichts zu ändern.
+ * Schon erfasster Ertrag und Erntedatum gehen dabei nie verloren.
+ */
+export function sammelAenderung(
+  vorher: SaisonStatus | null,
+  status: ErnteStatus,
+  jetzt: Date,
+): Partial<ErnteAenderung> | null {
+  const aktuell = vorher && !vorher.geloescht ? vorher : null;
+  if ((aktuell?.status ?? STANDARD_STATUS) === status) return null;
+  if (status !== 'geerntet') return { status };
+  return {
+    status,
+    ertrag_kg: aktuell?.ertrag_kg ?? null,
+    erntedatum: aktuell?.erntedatum ?? lokalesDatum(jetzt),
   };
 }

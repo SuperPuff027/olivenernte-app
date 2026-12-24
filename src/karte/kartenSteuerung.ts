@@ -45,7 +45,8 @@ export interface KartenSteuerung {
   starteTippModus(beiTipp: (punkt: Position) => void): () => void;
   /** Meldet jeden Tipp auf die Karte mit dem getroffenen Baum (oder null). */
   beiBaumTipp(fn: (baumId: string | null) => void): void;
-  markiereBaum(id: string | null): void;
+  /** Hebt die ausgewählten Bäume hervor (leer = keine). */
+  markiereBaeume(ids: readonly string[]): void;
   /** Verschiebt die Karte, falls der Punkt unter einem unten eingeblendeten Panel läge. */
   haltePunktSichtbar(punkt: Position, verdecktUntenPx: number): void;
   /** Springt zu einem Baum (mindestens nah genug gezoomt), sodass er über dem Baum-Panel liegt. */
@@ -187,7 +188,7 @@ export function erstelleKarte(
       };
     },
     beiBaumTipp: (fn) => (baumTipp = fn),
-    markiereBaum: (id) => beiGeladen(() => markiereBaumAuswahl(karte, id)),
+    markiereBaeume: (ids) => beiGeladen(() => markiereBaumAuswahl(karte, ids)),
     haltePunktSichtbar: (punkt, verdecktUntenPx) => {
       const p = karte.project([punkt[0], punkt[1]]);
       const { clientWidth: breite, clientHeight: hoehe } = karte.getContainer();
@@ -224,7 +225,7 @@ export function erstelleKarte(
     },
     verschiebeBaum: (id, start, beiBewegt) => {
       versteckeBaum(karte, id);
-      markiereBaumAuswahl(karte, null);
+      markiereBaumAuswahl(karte, []);
       const element = document.createElement('div');
       element.className = 'eckpunkt baum-ziehen';
       const marker = new Marker({ element, draggable: true }).setLngLat([start[0], start[1]]).addTo(karte);
@@ -235,7 +236,7 @@ export function erstelleKarte(
       return () => {
         marker.remove();
         versteckeBaum(karte, null);
-        markiereBaumAuswahl(karte, id);
+        markiereBaumAuswahl(karte, [id]);
       };
     },
     entferne: () => karte.remove(),

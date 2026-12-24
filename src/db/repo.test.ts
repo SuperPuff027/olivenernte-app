@@ -15,6 +15,7 @@ import {
   ladeSaisonStatusJahr,
   loescheWeich,
   markiereGeerntet,
+  setzeStatusFuerBaeume,
   speichere,
 } from './repo';
 
@@ -163,5 +164,23 @@ describe('ladeSaisonStatusBaum', () => {
     const alt = await aendereSaisonStatus('b-1', 2024, { status: 'geerntet' });
     await db.saison_status.put({ ...alt, geloescht: true });
     expect((await ladeSaisonStatusBaum('b-1')).map((s) => s.jahr).sort()).toEqual([2025, 2026]);
+  });
+});
+
+describe('setzeStatusFuerBaeume', () => {
+  it('markiert mehrere als geerntet und erhält schon erfassten Ertrag und Datum', async () => {
+    await aendereSaisonStatus('a', 2026, { status: 'geerntet', ertrag_kg: 30, erntedatum: '2026-11-01' });
+    await aendereSaisonStatus('b', 2026, { status: 'bereit', fuellstand: 4 });
+    expect(await setzeStatusFuerBaeume(['a', 'b', 'c'], 2026, 'geerntet')).toBe(2);
+    expect(await ladeSaisonStatus('a', 2026)).toMatchObject({ ertrag_kg: 30, erntedatum: '2026-11-01' });
+    expect(await ladeSaisonStatus('b', 2026)).toMatchObject({ status: 'geerntet', ertrag_kg: null, fuellstand: 4 });
+    expect((await ladeSaisonStatus('c', 2026))?.erntedatum).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it('versehentlich zurückgesetzt und wieder geerntet: Ertrag bleibt', async () => {
+    await aendereSaisonStatus('a', 2026, { status: 'geerntet', ertrag_kg: 30, erntedatum: '2026-11-01' });
+    await setzeStatusFuerBaeume(['a'], 2026, 'bereit');
+    await setzeStatusFuerBaeume(['a'], 2026, 'geerntet');
+    expect(await ladeSaisonStatus('a', 2026)).toMatchObject({ status: 'geerntet', ertrag_kg: 30, erntedatum: '2026-11-01' });
   });
 });

@@ -1,19 +1,54 @@
 /* Feldeinsatz: große Touch-Ziele, hoher Kontrast, lesbar in der Sonne. */
 :root {
+  color-scheme: light;
   --farbe-grund: #2e4a1f;
   --farbe-flaeche: #ffffff;
-  --farbe-text: #111111;
-  --farbe-text-invers: #ffffff;
-  --farbe-akzent: #2e4a1f;
+  --farbe-flaeche-2: #f2f4ee;
+  --farbe-druck: #e3e8db;
+  --farbe-text: #161a12;
+  --farbe-text-leise: #4a5243;
+  --farbe-linie: #d8ddd0;
+  /* Rand von Knöpfen und Feldern: mindestens 3:1 zur Fläche, auch in der Sonne erkennbar */
+  --farbe-rand: #7f8a74;
+  --farbe-akzent: #3a5f26;
+  --farbe-akzent-aktiv: #2a471b;
+  --farbe-auf-akzent: #ffffff;
+  --farbe-akzent-sanft: #e6efdc;
   --farbe-warnung: #b00020;
+  --farbe-warnung-voll: #b00020;
+  --farbe-warnung-sanft: #fdecee;
+  --farbe-erfolg: #1b5e20;
+  --schatten: 0 1px 2px rgb(0 0 0 / 25%), 0 4px 16px rgb(0 0 0 / 28%);
   --touch-min: 56px;
   --abstand: 12px;
-  --radius: 12px;
+  --radius: 16px;
+  --radius-blatt: 28px;
   --schrift: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   font-family: var(--schrift);
   font-size: 18px;
   color: var(--farbe-text);
   -webkit-text-size-adjust: 100%;
+}
+
+/* Dunkel: gesetzt von src/ui/thema.ts (eigene Wahl oder Geräteeinstellung) */
+:root[data-thema='dunkel'] {
+  color-scheme: dark;
+  --farbe-grund: #141712;
+  --farbe-flaeche: #1d211a;
+  --farbe-flaeche-2: #282d24;
+  --farbe-druck: #353c30;
+  --farbe-text: #f1f4ec;
+  --farbe-text-leise: #b9c2ae;
+  --farbe-linie: #3a4134;
+  --farbe-rand: #78836c;
+  --farbe-akzent: #abd084;
+  --farbe-akzent-aktiv: #92b96b;
+  --farbe-auf-akzent: #14200c;
+  --farbe-akzent-sanft: #2f3d24;
+  --farbe-warnung: #ff9aa2;
+  --farbe-warnung-sanft: #45232a;
+  --farbe-erfolg: #8fd694;
+  --schatten: 0 1px 2px rgb(0 0 0 / 50%), 0 4px 16px rgb(0 0 0 / 50%);
 }
 
 * {
@@ -67,19 +102,21 @@ body,
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  border: 2px solid var(--farbe-text);
+  border: 1.5px solid var(--farbe-rand);
   border-radius: var(--radius);
   background: var(--farbe-flaeche);
   color: var(--farbe-text);
   font: inherit;
   font-weight: 600;
-  box-shadow: 0 2px 8px rgb(0 0 0 / 40%);
+  transition: background-color 0.15s, transform 0.1s;
+  box-shadow: var(--schatten);
   cursor: pointer;
   touch-action: manipulation;
 }
 
 .knopf:active {
-  background: #e6e6e6;
+  transform: scale(0.97);
+  background: var(--farbe-druck);
 }
 
 .knopf:focus-visible {
@@ -100,14 +137,15 @@ body,
   right: var(--abstand);
   padding: 14px 16px;
   border-radius: var(--radius);
-  color: var(--farbe-text-invers);
+  color: var(--farbe-auf-akzent);
   font-weight: 600;
-  box-shadow: 0 2px 8px rgb(0 0 0 / 40%);
+  box-shadow: var(--schatten);
   z-index: 20;
 }
 
 .hinweis-fehler {
-  background: var(--farbe-warnung);
+  background: var(--farbe-warnung-voll);
+  color: #ffffff;
 }
 
 .hinweis-info {
@@ -117,11 +155,11 @@ body,
 .knopf-primaer {
   background: var(--farbe-akzent);
   border-color: var(--farbe-akzent);
-  color: var(--farbe-text-invers);
+  color: var(--farbe-auf-akzent);
 }
 
 .knopf-primaer:active {
-  background: #1f3315;
+  background: var(--farbe-akzent-aktiv);
 }
 
 .knopf-breit {
@@ -153,7 +191,8 @@ body,
   display: flex;
   flex-direction: column;
   background: var(--farbe-flaeche);
-  border-radius: var(--radius) var(--radius) 0 0;
+  border-radius: var(--radius-blatt) var(--radius-blatt) 0 0;
+  animation: hochfahren 0.22s ease-out;
   padding-bottom: env(safe-area-inset-bottom);
 }
 
@@ -171,6 +210,10 @@ body,
 }
 
 .knopf-schliessen {
+  justify-content: center;
+  border: none;
+  border-radius: 50%;
+  background: var(--farbe-flaeche-2);
   padding: 0;
   box-shadow: none;
 }
@@ -189,7 +232,7 @@ body,
   display: flex;
   gap: var(--abstand);
   padding: var(--abstand);
-  border-top: 1px solid #d0d0d0;
+  border-top: 1px solid var(--farbe-linie);
 }
 
 .blatt-aktionen .knopf {
@@ -238,7 +281,7 @@ body,
   padding: 12px 16px;
   border-radius: var(--radius);
   background: var(--farbe-flaeche);
-  box-shadow: 0 2px 8px rgb(0 0 0 / 40%);
+  box-shadow: var(--schatten);
   font-size: 0.95rem;
 }
 
@@ -294,7 +337,7 @@ body,
 
 .eckpunkt-gewaehlt::after {
   inset: 8px;
-  background: var(--farbe-warnung);
+  background: var(--farbe-warnung-voll);
   border-color: #ffffff;
   box-shadow: 0 0 0 2px #000000;
 }
@@ -337,7 +380,7 @@ body,
   min-height: var(--touch-min);
   width: 100%;
   padding: 0 12px;
-  border: 2px solid var(--farbe-text);
+  border: 1.5px solid var(--farbe-rand);
   border-radius: var(--radius);
   background: var(--farbe-flaeche);
   color: var(--farbe-text);
@@ -364,7 +407,7 @@ body,
   align-items: center;
   gap: var(--abstand);
   padding: 8px 0;
-  border-bottom: 1px solid #d0d0d0;
+  border-bottom: 1px solid var(--farbe-linie);
 }
 
 .sorte-farbe {
@@ -396,7 +439,7 @@ body,
 
 .sorte-name small {
   font-weight: 400;
-  color: #444444;
+  color: var(--farbe-text-leise);
 }
 
 .knopf-symbolisch {
@@ -444,7 +487,7 @@ body,
   display: flex;
   flex-direction: column;
   background: var(--farbe-flaeche);
-  border-radius: var(--radius) var(--radius) 0 0;
+  border-radius: var(--radius-blatt) var(--radius-blatt) 0 0;
   box-shadow: 0 -2px 12px rgb(0 0 0 / 45%);
   padding-bottom: env(safe-area-inset-bottom);
 }
@@ -494,7 +537,7 @@ body,
 }
 
 .status-knopf[aria-pressed='true'] {
-  border-width: 4px;
+  border: 3px solid var(--farbe-text);
   color: #000000;
 }
 
@@ -513,13 +556,13 @@ body,
 .wahl-knopf[aria-pressed='true'] {
   background: var(--farbe-akzent);
   border-color: var(--farbe-akzent);
-  color: var(--farbe-text-invers);
+  color: var(--farbe-auf-akzent);
 }
 
 .panel-hilfe {
   margin: 6px 0 0;
   font-size: 0.9rem;
-  color: #444444;
+  color: var(--farbe-text-leise);
 }
 
 .panel-feld {
@@ -592,11 +635,11 @@ body,
   gap: 8px;
   min-height: var(--touch-min);
   padding-left: 12px;
-  border: 2px solid var(--farbe-text);
+  border: 1.5px solid var(--farbe-rand);
   border-radius: var(--radius);
   background: var(--farbe-flaeche);
   font-weight: 600;
-  box-shadow: 0 2px 8px rgb(0 0 0 / 40%);
+  box-shadow: var(--schatten);
 }
 
 .filter-name {
@@ -628,7 +671,7 @@ body,
 }
 
 .statistik-liste li {
-  border-bottom: 1px solid #d0d0d0;
+  border-bottom: 1px solid var(--farbe-linie);
 }
 
 .statistik-zeile {
@@ -648,9 +691,9 @@ body,
 }
 
 .statistik-zeile[aria-pressed='true'] {
-  background: #e3ecd9;
-  outline: 3px solid var(--farbe-akzent);
-  outline-offset: -3px;
+  background: var(--farbe-akzent-sanft);
+  outline: 2px solid var(--farbe-akzent);
+  outline-offset: -2px;
   font-weight: 700;
 }
 
@@ -703,7 +746,7 @@ body,
 }
 
 .gps-erreicht {
-  color: #1b5e20;
+  color: var(--farbe-erfolg);
   font-weight: 600;
 }
 
@@ -753,7 +796,7 @@ body,
   gap: 8px;
   margin-top: 8px;
   padding: 12px;
-  border: 2px solid #d0d0d0;
+  border: 2px solid var(--farbe-linie);
   border-radius: var(--radius);
   font-weight: 600;
 }
@@ -798,16 +841,17 @@ body,
   box-shadow: none;
 }
 
+.auswahl-reihe .knopf[aria-checked='true'],
 .sprach-knopf[aria-checked='true'] {
   background: var(--farbe-akzent);
   border-color: var(--farbe-akzent);
-  color: var(--farbe-text-invers);
+  color: var(--farbe-auf-akzent);
 }
 
 .speicher-hinweis {
   padding: 12px;
   border-left: 5px solid var(--farbe-warnung);
-  background: #fdecee;
+  background: var(--farbe-warnung-sanft);
   border-radius: 4px;
 }
 
@@ -847,9 +891,9 @@ body,
   gap: 10px;
   margin-top: 12px;
   padding: 12px;
-  border: 3px solid #9e9e9e;
+  border: 1px solid var(--farbe-rand);
   border-radius: var(--radius);
-  background: #f4f4f4;
+  background: var(--farbe-flaeche-2);
 }
 
 .ernte-kg {
@@ -866,14 +910,14 @@ body,
 .statistik-name small {
   display: block;
   font-weight: 400;
-  color: #444444;
+  color: var(--farbe-text-leise);
 }
 
 .ernte-bilanz {
   margin: 4px 0 8px;
   padding: 4px 12px 8px;
   border-radius: var(--radius);
-  background: #eef3ea;
+  background: var(--farbe-akzent-sanft);
 }
 
 .ernte-bilanz h3 {
@@ -895,7 +939,7 @@ body,
   padding: 12px;
   border-radius: var(--radius);
   border: 3px solid var(--farbe-akzent);
-  background: #eef3ea;
+  background: var(--farbe-akzent-sanft);
 }
 
 .saison-vorschlag p {
@@ -928,7 +972,7 @@ body,
   background: #ffd600;
   color: #000000;
   font-weight: 700;
-  box-shadow: 0 2px 8px rgb(0 0 0 / 40%);
+  box-shadow: var(--schatten);
 }
 
 .saison-ansicht .knopf {
@@ -948,12 +992,12 @@ body,
   align-items: center;
   gap: 4px 10px;
   padding: 8px 6px;
-  border-bottom: 1px solid #d0d0d0;
+  border-bottom: 1px solid var(--farbe-linie);
 }
 
 .verlauf-liste small {
   grid-column: 2 / -1;
-  color: #444444;
+  color: var(--farbe-text-leise);
 }
 
 .verlauf-status {
@@ -968,7 +1012,7 @@ body,
 }
 
 .verlauf-gezeigt {
-  background: #eef3ea;
+  background: var(--farbe-akzent-sanft);
   border-radius: 6px;
 }
 
@@ -988,7 +1032,7 @@ body,
 .auswertung-tabelle th,
 .auswertung-tabelle td {
   padding: 8px 10px;
-  border-bottom: 1px solid #d0d0d0;
+  border-bottom: 1px solid var(--farbe-linie);
   text-align: right;
   white-space: nowrap;
   vertical-align: top;
@@ -1005,7 +1049,7 @@ body,
 .auswertung-tabelle small {
   display: block;
   font-size: 0.8rem;
-  color: #444444;
+  color: var(--farbe-text-leise);
 }
 
 .auswertung-tabelle tfoot th,
@@ -1051,9 +1095,132 @@ body,
 
 .fuellstand-wert small {
   display: block;
-  color: #444444;
+  color: var(--farbe-text-leise);
 }
 
 .export-knoepfe {
   margin-bottom: var(--abstand);
+}
+
+/* Ergänzungen: Rückfrage beim Löschen, Mehrfachauswahl, Menü */
+.knopf-gefahr-voll {
+  background: var(--farbe-warnung-voll);
+  border-color: var(--farbe-warnung-voll);
+  color: #ffffff;
+}
+
+.knopf-gefahr-voll:active {
+  background: #850018;
+}
+
+.info-kasten {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--farbe-akzent-sanft);
+  font-weight: 600;
+}
+
+.loeschen-nummern {
+  max-height: 5.5em;
+  overflow-y: auto;
+  margin: 0;
+  color: var(--farbe-text-leise);
+}
+
+.bearbeitung-zeile .knopf-gefahr {
+  margin-top: 0;
+  box-shadow: var(--schatten);
+}
+
+.bearbeitung-leiste .auswahl-reihe .knopf {
+  box-shadow: var(--schatten);
+}
+
+/* Über der Karte: gesperrte Knöpfe deckend lassen, sonst sind sie auf dem Luftbild unlesbar. */
+.bearbeitung-leiste .knopf:disabled {
+  opacity: 1;
+  background: var(--farbe-flaeche-2);
+  border-color: var(--farbe-linie);
+  color: var(--farbe-text-leise);
+}
+
+.app-bearbeitung-zweizeilig .maplibregl-ctrl-bottom-right,
+.app-bearbeitung-zweizeilig .maplibregl-ctrl-bottom-left {
+  bottom: calc(2 * var(--touch-min) + 8px + 2 * var(--abstand) + env(safe-area-inset-bottom));
+}
+
+.zaehler .knopf-symbolisch {
+  box-shadow: var(--schatten);
+}
+
+.menue-eintraege {
+  gap: 8px;
+}
+
+.menue-eintraege .knopf {
+  justify-content: flex-start;
+  text-align: left;
+  gap: 16px;
+  border-color: transparent;
+  background: var(--farbe-flaeche-2);
+  box-shadow: none;
+}
+
+.menue-eintraege .knopf:active {
+  background: var(--farbe-druck);
+}
+
+.menue-eintraege .knopf-symbol {
+  color: var(--farbe-akzent);
+}
+
+:root[data-thema='dunkel'] .maplibregl-ctrl-attrib {
+  background: rgb(29 33 26 / 88%);
+  color: var(--farbe-text);
+}
+
+:root[data-thema='dunkel'] .maplibregl-ctrl-attrib a {
+  color: inherit;
+}
+
+:root[data-thema='dunkel'] .maplibregl-ctrl-attrib-button {
+  filter: invert(1);
+}
+
+@keyframes hochfahren {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+
+/* Schmale Handys: die drei Knöpfe oben passen in eine Reihe */
+@media (max-width: 400px) {
+  .zaehler > .knopf {
+    padding: 0 12px;
+  }
+
+  .zaehler > .knopf-symbolisch {
+    padding: 0;
+  }
+
+  .leiste .knopf {
+    padding: 0 12px;
+    gap: 8px;
+  }
+
+  /* Farbpunkt über dem Text, damit „Geerntet“ in ein Drittel der Breite passt */
+  .status-knopf {
+    flex-direction: column;
+    gap: 4px;
+    font-size: 0.85rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
 }

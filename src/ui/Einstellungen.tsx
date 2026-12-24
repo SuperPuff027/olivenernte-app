@@ -18,9 +18,11 @@ import {
 } from '../logic/einstellungen';
 import { formatiereMeter, formatiereZahl } from '../logic/format';
 import { ermittleSprache, SPRACHEN, type Sprache } from '../logic/sprache';
+import { THEMEN, type Thema } from '../logic/thema';
 import type { Einstellungen as EinstellungsDaten, HainEinstellungen } from '../model/typen';
 import { Blatt } from './Blatt';
 import { Stufenwahl } from './Stufenwahl';
+import { ladeThema, setzeThema } from './thema';
 
 interface Props {
   saison: number;
@@ -43,6 +45,7 @@ export function Einstellungen({ saison, beiSaisonWechsel, beiSchliessen, beiFehl
   const [hain, setHain] = useState<HainEinstellungen | null>(null);
   const [speicher, setSpeicher] = useState<SpeicherZustand | null>(null);
   const [belegt, setBelegt] = useState<number | null>(null);
+  const [thema, setThema] = useState<Thema>(ladeThema);
   const installiert = istInstalliert();
   const ios = istIos(navigator.userAgent, navigator.maxTouchPoints);
   const geraeteSprache = ermittleSprache(null, navigator.languages);
@@ -93,6 +96,25 @@ export function Einstellungen({ saison, beiSaisonWechsel, beiSchliessen, beiFehl
 
   return (
     <Blatt titel={t('einstellungen.titel')} beiSchliessen={beiSchliessen}>
+      <h3>{t('thema.titel')}</h3>
+      <div class="auswahl-reihe" role="radiogroup" aria-label={t('thema.titel')}>
+        {THEMEN.map((wahl) => (
+          <button
+            key={wahl}
+            type="button"
+            role="radio"
+            class="knopf"
+            aria-checked={thema === wahl}
+            onClick={() => {
+              setzeThema(wahl);
+              setThema(wahl);
+            }}
+          >
+            {t(`thema.${wahl}`)}
+          </button>
+        ))}
+      </div>
+
       {daten && (
         <>
           <h3>{t('einstellungen.sprache')}</h3>

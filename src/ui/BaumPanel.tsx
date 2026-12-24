@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { aendereBaum, ladeBaum, loescheBaum, type BaumAenderung } from '../db/baeume';
+import { aendereBaum, ladeBaum, type BaumAenderung } from '../db/baeume';
 import { ladeBestand } from '../db/import';
 import { ladeSorten } from '../db/sorten';
 import {
@@ -33,7 +33,8 @@ interface Props {
   beiSchliessen: () => void;
   /** Nach jeder gespeicherten Änderung, damit die Karte neu zeichnet. */
   beiGeaendert: () => void;
-  beiGeloescht: (nummer: string) => void;
+  /** Löschen gewünscht; die Rückfrage kommt von außen. */
+  beiLoeschen: (id: string) => void;
   beiFehler: () => void;
   /** Verschiebe-Modus an/aus: solange öffnet ein Tipp auf die Karte keinen anderen Baum. */
   beiVerschiebeModus: (aktiv: boolean) => void;
@@ -54,7 +55,7 @@ export function BaumPanel({
   steuerung,
   beiSchliessen,
   beiGeaendert,
-  beiGeloescht,
+  beiLoeschen,
   beiFehler,
   beiVerschiebeModus,
   beiNaechsterBaum,
@@ -188,18 +189,6 @@ export function BaumPanel({
     const offen = offeneNotiz.current;
     offeneNotiz.current = null;
     if (offen !== null) void speichereBaum({ notiz: offen });
-  }
-
-  async function loeschen() {
-    if (!baum || !confirm(t('baum.loeschen_frage', { nummer: baum.nummer }))) return;
-    offeneNotiz.current = null;
-    try {
-      await loescheBaum(baum.id);
-      beiGeloescht(baum.nummer);
-    } catch (e) {
-      console.error(e);
-      beiFehler();
-    }
   }
 
   const aktuellerStatus = status?.status ?? STANDARD_STATUS;
@@ -433,7 +422,7 @@ export function BaumPanel({
             {t('baum.zuletzt_geaendert', { zeit: formatiereZeitpunkt(letzteAenderung(baum, status), sprache) })}
           </p>
 
-          <button type="button" class="knopf knopf-breit knopf-gefahr" onClick={() => void loeschen()}>
+          <button type="button" class="knopf knopf-breit knopf-gefahr" onClick={() => beiLoeschen(baum.id)}>
             {t('baum.loeschen')}
           </button>
         </div>
